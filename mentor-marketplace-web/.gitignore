@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+
+# Generated from pdfjs-dist on install/build
+public/pdf.worker.min.js

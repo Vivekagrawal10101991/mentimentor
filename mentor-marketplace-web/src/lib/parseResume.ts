@@ -1,8 +1,10 @@
 import * as pdfjs from "pdfjs-dist";
-import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import mammoth from "mammoth";
 
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
+// Prefer a stable .js asset from /public (correct MIME everywhere).
+// Avoid Vite-hashed .mjs workers — Alpine nginx often serves them as octet-stream,
+// which breaks dynamic import ("Setting up fake worker failed").
+pdfjs.GlobalWorkerOptions.workerSrc = `${import.meta.env.BASE_URL}pdf.worker.min.js`;
 
 /** Safari/WebKit often lacks ReadableStream async iteration that pdf.js expects. */
 function ensureStreamAsyncIteratorPolyfill() {
