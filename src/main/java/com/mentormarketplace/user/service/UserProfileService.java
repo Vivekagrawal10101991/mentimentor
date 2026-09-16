@@ -16,5 +16,7 @@ public interface UserProfileService {
 
     UserProfileEnvelope updateMyProfile(UUID userId, UpdateUserProfileRequest request);
 
+    InterestsEnvelope getInterests(UUID userId);
+
     InterestsEnvelope upsertInterests(UUID userId, UpsertInterestsRequest request);
 }

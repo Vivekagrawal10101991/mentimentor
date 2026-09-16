@@ -49,6 +49,11 @@ public class UserMeController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/interests")
+    public ResponseEntity<InterestsEnvelope> getInterests() {
+        return ResponseEntity.ok(userProfileService.getInterests(currentUserId()));
+    }
+
     @PutMapping("/interests")
     public ResponseEntity<InterestsEnvelope> upsertInterests(@Valid @RequestBody UpsertInterestsRequest request) {
         return ResponseEntity.ok(userProfileService.upsertInterests(currentUserId(), request));

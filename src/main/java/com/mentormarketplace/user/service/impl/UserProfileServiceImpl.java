@@ -163,6 +163,25 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public InterestsEnvelope getInterests(UUID userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("User not found: " + userId);
+        }
+        List<InterestData> interests = menteeInterestRepository
+                .findByUser_IdOrderByCreatedAtAsc(userId)
+                .stream()
+                .map(row -> new InterestData(
+                        row.getId(),
+                        row.getCategoryId(),
+                        row.getSubcategoryId(),
+                        row.getLanguage()
+                ))
+                .toList();
+        return new InterestsEnvelope(interests);
+    }
+
+    @Override
     @Transactional
     public InterestsEnvelope upsertInterests(UUID userId, UpsertInterestsRequest request) {
         User user = userRepository.findById(userId)
