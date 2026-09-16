@@ -16,9 +16,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "bookings")
@@ -54,8 +52,7 @@ public class Booking {
     private Instant scheduledTime;
 
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(nullable = false, columnDefinition = "booking_status")
+    @Column(nullable = false, length = 32)
     private BookingStatus status;
 
     @Column(name = "session_start_otp", length = 8)

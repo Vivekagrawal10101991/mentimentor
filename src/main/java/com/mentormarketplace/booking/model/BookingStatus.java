@@ -1,7 +1,8 @@
 package com.mentormarketplace.booking.model;
 
 /**
- * Labels match PostgreSQL {@code booking_status} enum (see {@code Repo_detail.sql}).
+ * Stored as VARCHAR via JPA {@code EnumType.STRING} (ddl-auto friendly).
+ * Values align with legacy PostgreSQL {@code booking_status} labels in {@code Repo_detail.sql}.
  */
 public enum BookingStatus {
     created,

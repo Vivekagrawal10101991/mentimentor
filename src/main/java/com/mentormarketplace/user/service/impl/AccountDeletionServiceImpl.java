@@ -19,6 +19,7 @@ import com.mentormarketplace.user.repository.MenteeInterestRepository;
 import com.mentormarketplace.user.repository.UserProfileRepository;
 import com.mentormarketplace.user.repository.UserRepository;
 import com.mentormarketplace.user.service.AccountDeletionService;
+import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountDeletionServiceImpl.class);
 
+    private final EntityManager entityManager;
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
     private final MenteeInterestRepository menteeInterestRepository;
@@ -48,6 +50,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
     private final MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository;
 
     public AccountDeletionServiceImpl(
+            EntityManager entityManager,
             UserRepository userRepository,
             UserProfileRepository userProfileRepository,
             MenteeInterestRepository menteeInterestRepository,
@@ -61,6 +64,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
             MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository,
             MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository
     ) {
+        this.entityManager = entityManager;
         this.userRepository = userRepository;
         this.userProfileRepository = userProfileRepository;
         this.menteeInterestRepository = menteeInterestRepository;
@@ -83,35 +87,10 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
 
         Mentor mentor = mentorRepository.findByUserId(userId).orElse(null);
 
-        Set<UUID> bookingIds = new HashSet<>();
-        List<Booking> asMentee = bookingRepository.findByMentee_Id(userId);
-        asMentee.forEach(b -> bookingIds.add(b.getId()));
-        if (mentor != null) {
-            bookingRepository.findByMentor_Id(mentor.getId()).forEach(b -> bookingIds.add(b.getId()));
-        }
-
-        if (!bookingIds.isEmpty()) {
-            List<Payment> payments = paymentRepository.findByBooking_IdIn(bookingIds);
-            List<UUID> paymentIds = payments.stream().map(Payment::getId).toList();
-            if (!paymentIds.isEmpty()) {
-                refundRepository.deleteByPayment_IdIn(paymentIds);
-                paymentTransactionRepository.deleteByPayment_IdIn(paymentIds);
-                paymentRepository.deleteAll(payments);
-            }
-            List<Booking> bookings = new ArrayList<>();
-            bookings.addAll(asMentee);
-            if (mentor != null) {
-                bookings.addAll(bookingRepository.findByMentor_Id(mentor.getId()));
-            }
-            // Deduplicate bookings that may appear in both lists
-            Set<UUID> seen = new HashSet<>();
-            List<Booking> unique = new ArrayList<>();
-            for (Booking b : bookings) {
-                if (seen.add(b.getId())) {
-                    unique.add(b);
-                }
-            }
-            bookingRepository.deleteAll(unique);
+        if (tableExists("bookings")) {
+            deleteBookingsAndPayments(userId, mentor);
+        } else {
+            log.warn("Skipping booking/payment cleanup for user {}: bookings table missing", userId);
         }
 
         learningRequestRepository.deleteByMentee_Id(userId);
@@ -139,5 +118,53 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
 
         userRepository.delete(user);
         log.info("Deleted account for user {}", userId);
+    }
+
+    private boolean tableExists(String tableName) {
+        Object result = entityManager.createNativeQuery(
+                        "SELECT EXISTS ("
+                                + "SELECT 1 FROM information_schema.tables "
+                                + "WHERE table_schema = current_schema() AND table_name = :tableName"
+                                + ")"
+                )
+                .setParameter("tableName", tableName)
+                .getSingleResult();
+        return Boolean.TRUE.equals(result);
+    }
+
+    private void deleteBookingsAndPayments(UUID userId, Mentor mentor) {
+        Set<UUID> bookingIds = new HashSet<>();
+        List<Booking> asMentee = bookingRepository.findByMentee_Id(userId);
+        asMentee.forEach(b -> bookingIds.add(b.getId()));
+        if (mentor != null) {
+            bookingRepository.findByMentor_Id(mentor.getId()).forEach(b -> bookingIds.add(b.getId()));
+        }
+
+        if (bookingIds.isEmpty()) {
+            return;
+        }
+
+        if (tableExists("payments")) {
+            List<Payment> payments = paymentRepository.findByBooking_IdIn(bookingIds);
+            List<UUID> paymentIds = payments.stream().map(Payment::getId).toList();
+            if (!paymentIds.isEmpty()) {
+                refundRepository.deleteByPayment_IdIn(paymentIds);
+                paymentTransactionRepository.deleteByPayment_IdIn(paymentIds);
+                paymentRepository.deleteAll(payments);
+            }
+        }
+
+        List<Booking> bookings = new ArrayList<>(asMentee);
+        if (mentor != null) {
+            bookings.addAll(bookingRepository.findByMentor_Id(mentor.getId()));
+        }
+        Set<UUID> seen = new HashSet<>();
+        List<Booking> unique = new ArrayList<>();
+        for (Booking b : bookings) {
+            if (seen.add(b.getId())) {
+                unique.add(b);
+            }
+        }
+        bookingRepository.deleteAll(unique);
     }
 }
