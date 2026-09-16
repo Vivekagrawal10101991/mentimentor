@@ -16,14 +16,23 @@ public record MentorOnboardingStatusResponse(
         BigDecimal pedagogyRating,
         BigDecimal recommendedHourlyRate,
         BigDecimal mentimentorRating,
+        String firstName,
+        String lastName,
+        String gender,
         String city,
         String teachingMode,
         String highestQualification,
         String college,
         String degree,
+        String marksOrCgpa,
+        Integer yearOfCompletion,
         Integer teachingExperienceYears,
+        Integer professionalExperienceYears,
         List<String> expertiseCategories,
         List<String> expertiseSubcategories,
-        List<String> rateBreakdown
+        List<String> rateBreakdown,
+        boolean knowledgeAssessmentComplete,
+        boolean pedagogyAssessmentComplete,
+        boolean identityVerificationComplete
 ) {
 }

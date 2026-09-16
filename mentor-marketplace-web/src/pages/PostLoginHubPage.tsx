@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, GraduationCap, Home, Sparkles } from "lucide-react";
+import { ArrowRight, GraduationCap, Home, Pencil, Sparkles, Upload } from "lucide-react";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
 import { getStoredAccessToken } from "@/lib/sessionUser";
@@ -43,6 +43,7 @@ export function PostLoginHubPage() {
   const [learningLabels, setLearningLabels] = useState<string[]>([]);
   const [teachingLabels, setTeachingLabels] = useState<string[]>([]);
   const [hasMentorProfile, setHasMentorProfile] = useState(false);
+  const [mentorOnboardingComplete, setMentorOnboardingComplete] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -65,10 +66,14 @@ export function PostLoginHubPage() {
       for (const request of dashboard.mentee?.learningRequests ?? []) {
         labels.push(request.subcategory || request.category);
       }
-      setHasMentorProfile(!!dashboard.mentor);
+      const mentor = dashboard.mentor;
+      setHasMentorProfile(!!mentor);
+      setMentorOnboardingComplete(
+        (mentor?.onboardingStatus || "").toUpperCase() === "COMPLETED"
+      );
       setTeachingLabels(
         uniqueLabels(
-          (dashboard.mentor?.skillSummaries ?? []).map((skill) => {
+          (mentor?.skillSummaries ?? []).map((skill) => {
             const parts = skill.split("·");
             return (parts[1] ?? parts[0] ?? skill).trim();
           })
@@ -76,6 +81,7 @@ export function PostLoginHubPage() {
       );
     } else {
       setHasMentorProfile(false);
+      setMentorOnboardingComplete(false);
       setTeachingLabels([]);
     }
 
@@ -118,6 +124,7 @@ export function PostLoginHubPage() {
   const hasLearningData = learningLabels.length > 0;
   const showBecomeMentee = !loading && !hasLearningData;
   const showBecomeMentor = !loading && !hasMentorProfile;
+  const mentorNeedsFinish = hasMentorProfile && !mentorOnboardingComplete;
 
   const teachingEmptyCopy = useMemo(
     () =>
@@ -193,17 +200,6 @@ export function PostLoginHubPage() {
           <h2 className="mb-3 mt-6 font-semibold text-slate-900">Teaching</h2>
           {loading ? (
             <p className="text-sm text-slate-500">Loading your teaching subjects…</p>
-          ) : teachingLabels.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {teachingLabels.map((subject) => (
-                <span
-                  key={subject}
-                  className="rounded-full bg-purple-50 px-3 py-1.5 text-sm font-medium text-purple-700"
-                >
-                  {subject}
-                </span>
-              ))}
-            </div>
           ) : showBecomeMentor ? (
             <div className="rounded-xl border border-dashed border-purple-200 bg-purple-50/60 px-4 py-5">
               <div className="mb-2 flex items-center gap-2 text-purple-900">
@@ -221,14 +217,65 @@ export function PostLoginHubPage() {
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4">
-              <p className="text-sm text-slate-600">{teachingEmptyCopy}</p>
+            <div className="space-y-4">
+              {mentorNeedsFinish ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
+                  <p className="mb-1 font-semibold text-amber-900">Finish your mentor profile</p>
+                  <p className="mb-3 text-sm text-amber-900/80">
+                    You have saved progress. Complete pending assessments or verification before
+                    teaching.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/profiles/mentor?edit=continue")}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#101A5C]"
+                  >
+                    Finish profile
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
+              ) : null}
+
+              {teachingLabels.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {teachingLabels.map((subject) => (
+                    <span
+                      key={subject}
+                      className="rounded-full bg-purple-50 px-3 py-1.5 text-sm font-medium text-purple-700"
+                    >
+                      {subject}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-600">{teachingEmptyCopy}</p>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("/profiles/mentor?edit=subjects")}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-[#243B8F]/40"
+                >
+                  <Pencil className="h-4 w-4 text-[#243B8F]" aria-hidden />
+                  Add subjects
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/profiles/mentor?edit=resume")}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-[#243B8F]/40"
+                >
+                  <Upload className="h-4 w-4 text-[#243B8F]" aria-hidden />
+                  Re-upload resume
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => navigate("/profiles/mentor")}
-                className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#243B8F] hover:text-[#101A5C]"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-[#243B8F] hover:text-[#101A5C]"
               >
-                Continue mentor setup
+                Open mentor profile
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             </div>

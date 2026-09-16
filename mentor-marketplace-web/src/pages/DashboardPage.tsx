@@ -419,15 +419,25 @@ export function DashboardPage() {
               </div>
 
               {data.mentor?.onboardingStatus !== "COMPLETED" ? (
-                <button
-                  type="button"
-                  onClick={() => navigate("/profiles/mentor")}
-                  className="w-full rounded-2xl border border-[#243B8F]/20 bg-[#DFFF2F] px-4 py-3 text-left text-sm font-semibold text-[#101A5C]"
-                >
-                  Continue mentor onboarding →
-                </button>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                  <p className="mb-1 text-sm font-semibold text-amber-950">
+                    Finish your mentor profile before teaching
+                  </p>
+                  <p className="mb-3 text-sm text-amber-900/80">
+                    Your saved progress is waiting. Complete pending quizzes, interview, or
+                    verification to start accepting requests.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/profiles/mentor?edit=continue")}
+                    className="w-full rounded-2xl bg-[#DFFF2F] px-4 py-3 text-left text-sm font-semibold text-[#101A5C]"
+                  >
+                    Continue mentor onboarding →
+                  </button>
+                </div>
               ) : null}
 
+              {data.mentor?.onboardingStatus === "COMPLETED" ? (
               <div>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-slate-900">
@@ -554,6 +564,21 @@ export function DashboardPage() {
                   )}
                 </div>
               </div>
+              ) : !data.mentor ? (
+                <div className="rounded-2xl border border-dashed border-[#243B8F]/30 bg-white p-5">
+                  <p className="mb-1 font-semibold text-slate-900">Become a mentor</p>
+                  <p className="mb-3 text-sm text-slate-600">
+                    Set up your teaching profile to start receiving mentoring requests.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/profiles/mentor")}
+                    className="rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white"
+                  >
+                    Become a mentor →
+                  </button>
+                </div>
+              ) : null}
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h3 className="mb-4 flex items-center gap-2 font-semibold text-slate-900">
