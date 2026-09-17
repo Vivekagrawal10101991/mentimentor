@@ -19,6 +19,7 @@ import {
   Quote,
 } from "lucide-react";
 import { AuthNavLink } from "@/components/AuthNavLink";
+import { FindMentorLink } from "@/components/FindMentorLink";
 import { Logo } from "@/components/Logo";
 import { getStoredAccessToken } from "@/lib/sessionUser";
 
@@ -38,8 +39,8 @@ const PHOTOS = {
   t3Avatar:      "https://images.unsplash.com/photo-1586985564150-11ee04838034?w=80&h=80&fit=crop&auto=format&q=80",
 };
 
-const navLinks: { label: string; to: string; requireAuth?: boolean }[] = [
-  { label: "Find a Mentor", to: "/search", requireAuth: true },
+const navLinks: { label: string; to: string; requireAuth?: boolean; findMentor?: boolean }[] = [
+  { label: "Find a Mentor", to: "/find-mentor", findMentor: true },
   { label: "How It Works", to: "#how-it-works" },
   { label: "Become a Mentor", to: "/profiles/mentor", requireAuth: true },
   { label: "Resources", to: "#resources" },
@@ -123,7 +124,14 @@ export function HomePage() {
           <Link to="/" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
           <div className="hidden lg:flex items-center gap-8">
             {navLinks.map((link) =>
-              link.requireAuth ? (
+              link.findMentor ? (
+                <FindMentorLink
+                  key={link.label}
+                  className="text-sm font-medium text-gray-600 hover:text-[#243B8F] transition-colors"
+                >
+                  {link.label}
+                </FindMentorLink>
+              ) : link.requireAuth ? (
                 <AuthNavLink
                   key={link.label}
                   to={link.to}
@@ -152,9 +160,9 @@ export function HomePage() {
                 Login <ArrowUpRight className="w-4 h-4" />
               </Link>
             )}
-            <AuthNavLink to="/search" className="px-5 py-2.5 bg-[#DFFF2F] text-[#101A5C] text-sm font-bold rounded-full hover:bg-[#d4f520] transition-colors">
+            <FindMentorLink className="px-5 py-2.5 bg-[#DFFF2F] text-[#101A5C] text-sm font-bold rounded-full hover:bg-[#d4f520] transition-colors">
               Find My Mentor
-            </AuthNavLink>
+            </FindMentorLink>
           </div>
           <button className="lg:hidden p-2" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -164,7 +172,15 @@ export function HomePage() {
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}
             className="lg:hidden bg-white border-t border-black/8 px-6 py-4 space-y-4">
             {navLinks.map((link) =>
-              link.requireAuth ? (
+              link.findMentor ? (
+                <FindMentorLink
+                  key={link.label}
+                  className="block text-sm font-medium text-gray-700 py-1"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {link.label}
+                </FindMentorLink>
+              ) : link.requireAuth ? (
                 <AuthNavLink
                   key={link.label}
                   to={link.to}
@@ -185,9 +201,9 @@ export function HomePage() {
               )
             )}
             <div className="flex flex-col gap-3 pt-2">
-              <AuthNavLink to="/search" className="w-full text-center px-5 py-3 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
+              <FindMentorLink className="w-full text-center px-5 py-3 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
                 Find My Mentor
-              </AuthNavLink>
+              </FindMentorLink>
               <AuthNavLink to="/profiles/mentor" authPath="/signup" className="w-full text-center px-5 py-3 bg-[#101A5C] text-white font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
                 Become a Mentor
               </AuthNavLink>
@@ -224,10 +240,10 @@ export function HomePage() {
                 mentimentor connects every learner with a verified mentor matched to their learning needs, goals, preferences and location.
               </p>
               <div className="flex flex-wrap gap-4">
-                <AuthNavLink to="/search"
+                <FindMentorLink
                   className="inline-flex items-center gap-2 px-8 py-4 bg-[#DFFF2F] text-[#101A5C] font-bold text-base rounded-full hover:bg-[#d4f520] transition-all hover:gap-3 shadow-lg shadow-black/20">
                   Find Your Mentor <ArrowRight className="w-5 h-5" />
-                </AuthNavLink>
+                </FindMentorLink>
                 <AuthNavLink to="/profiles/mentor" authPath="/signup"
                   className="inline-flex items-center gap-2 px-8 py-4 bg-[#101A5C] text-white font-bold text-base rounded-full hover:bg-black transition-all">
                   Become a Mentor <ArrowUpRight className="w-5 h-5" />
@@ -404,19 +420,19 @@ export function HomePage() {
                     </p>
                     <p className="text-xs text-[#626262]">per hour</p>
                   </div>
-                  <AuthNavLink to="/search" onClick={(e) => e.stopPropagation()}
+                  <FindMentorLink onClick={(e) => e.stopPropagation()}
                     className={`px-5 py-2.5 rounded-full text-sm font-bold transition-all shrink-0 ${selectedMentor === i ? "bg-[#DFFF2F] text-[#101A5C] hover:bg-[#d4f520]" : "bg-[#101A5C] text-white hover:bg-[#243B8F]"}`}>
                     {selectedMentor === i ? "Selected ✓" : "Select →"}
-                  </AuthNavLink>
+                  </FindMentorLink>
                 </div>
               </motion.div>
             ))}
           </div>
 
           <div className="mt-8 text-center">
-            <AuthNavLink to="/search" className="inline-flex items-center gap-2 px-8 py-4 bg-[#243B8F] text-white font-bold rounded-full hover:bg-[#101A5C] transition-colors">
+            <FindMentorLink className="inline-flex items-center gap-2 px-8 py-4 bg-[#243B8F] text-white font-bold rounded-full hover:bg-[#101A5C] transition-colors">
               Browse All Mentors <ArrowRight className="w-5 h-5" />
-            </AuthNavLink>
+            </FindMentorLink>
           </div>
         </div>
       </section>
@@ -499,10 +515,10 @@ export function HomePage() {
                 ))}
               </div>
 
-              <AuthNavLink to="/search" authPath="/signup"
+              <FindMentorLink
                 className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full hover:bg-[#d4f520] transition-colors mt-10 self-start">
                 Get Started <ArrowRight className="w-5 h-5" />
-              </AuthNavLink>
+              </FindMentorLink>
             </motion.div>
           </div>
         </div>
@@ -519,17 +535,16 @@ export function HomePage() {
           </motion.div>
           <div className="flex flex-wrap justify-center gap-3">
             {subjects.map((subject) => (
-              <AuthNavLink
+              <FindMentorLink
                 key={subject}
-                to="/search"
                 className="px-6 py-3 bg-white text-[#101A5C] font-semibold rounded-full border-2 border-transparent hover:border-[#243B8F] hover:bg-[#243B8F] hover:text-white transition-all shadow-sm"
               >
                 {subject}
-              </AuthNavLink>
+              </FindMentorLink>
             ))}
-            <AuthNavLink to="/search" className="px-6 py-3 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full flex items-center gap-1 hover:bg-[#d4f520] transition-colors shadow-sm">
+            <FindMentorLink className="px-6 py-3 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full flex items-center gap-1 hover:bg-[#d4f520] transition-colors shadow-sm">
               More <ChevronRight className="w-4 h-4" />
-            </AuthNavLink>
+            </FindMentorLink>
           </div>
         </div>
       </section>
@@ -704,10 +719,10 @@ export function HomePage() {
               Tell us what you want to learn. We'll help you find someone who can walk the journey with you.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <AuthNavLink to="/search"
+              <FindMentorLink
                 className="inline-flex items-center gap-2 px-10 py-4 bg-[#DFFF2F] text-[#101A5C] font-extrabold text-base rounded-full hover:bg-[#d4f520] transition-all shadow-xl shadow-black/30">
                 Find Your Mentor <ArrowRight className="w-5 h-5" />
-              </AuthNavLink>
+              </FindMentorLink>
               <AuthNavLink to="/profiles/mentor" authPath="/signup"
                 className="inline-flex items-center gap-2 px-10 py-4 bg-[#101A5C] text-white font-bold text-base rounded-full hover:bg-black transition-all">
                 Become a Mentor <ArrowUpRight className="w-5 h-5" />

@@ -15,10 +15,10 @@ import { MentorOnboardingPage } from "@/pages/MentorOnboardingPage";
 import { PaymentPage } from "@/pages/PaymentPage";
 import { PostLoginHubPage } from "@/pages/PostLoginHubPage";
 import { DashboardPage } from "@/pages/DashboardPage";
-import { RequestPage } from "@/pages/RequestPage";
 import { SessionStartPage } from "@/pages/SessionStartPage";
 import { MapSearchPage } from "@/pages/MapSearchPage";
 import { SearchPage } from "@/pages/SearchPage";
+import { FindMentorFlowPage } from "@/pages/FindMentorFlowPage";
 import { SessionConfirmationPage } from "@/pages/SessionConfirmationPage";
 import { SessionRequestPage } from "@/pages/SessionRequestPage";
 import { StudyPartnerPage } from "@/pages/StudyPartnerPage";
@@ -54,7 +54,8 @@ export const router = createBrowserRouter([
       { path: "dashboard", element: <DashboardPage /> },
       { path: "study-partner", element: <StudyPartnerPage /> },
       { path: "video-session", element: <VideoSessionPage /> },
-      { path: "requests/create", element: <RequestPage /> },
+      { path: "requests/create", element: <Navigate to="/find-mentor" replace /> },
+      { path: "find-mentor", element: <FindMentorFlowPage /> },
       { path: "search", element: <SearchPage /> },
       { path: "search/offline", element: <MapSearchPage /> },
       { path: "mentors/:mentorId/book", element: <BookingPage /> },

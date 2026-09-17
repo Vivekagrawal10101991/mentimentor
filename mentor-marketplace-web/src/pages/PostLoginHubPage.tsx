@@ -5,6 +5,7 @@ import {
   GraduationCap,
   Home,
   LayoutDashboard,
+  LogOut,
   Pencil,
   Settings,
   Sparkles,
@@ -166,14 +167,27 @@ export function PostLoginHubPage() {
               <h1 className="text-2xl font-bold text-[#101A5C]">Profile</h1>
               <p className="text-sm text-slate-600">Learning & teaching</p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/")}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-            >
-              <Home className="h-4 w-4" aria-hidden />
-              Home
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate("/")}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <Home className="h-4 w-4" aria-hidden />
+                Home
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearStoredSession();
+                  navigate("/", { replace: true });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <LogOut className="h-4 w-4" aria-hidden />
+                Sign out
+              </button>
+            </div>
           </div>
 
           <div className="flex rounded-full bg-slate-100 p-1">
@@ -343,6 +357,20 @@ export function PostLoginHubPage() {
             Name &amp; account details
             <ArrowRight className="h-4 w-4 text-[#243B8F]" aria-hidden />
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              clearStoredSession();
+              navigate("/", { replace: true });
+            }}
+            className="mb-4 flex w-full items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-[#101A5C] transition hover:border-[#243B8F]/30 hover:bg-slate-50"
+          >
+            <span className="inline-flex items-center gap-2">
+              <LogOut className="h-4 w-4 text-[#243B8F]" aria-hidden />
+              Sign out
+            </span>
+            <ArrowRight className="h-4 w-4 text-[#243B8F]" aria-hidden />
+          </button>
           <div className="border-t border-slate-100 pt-4">
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">
               Danger zone

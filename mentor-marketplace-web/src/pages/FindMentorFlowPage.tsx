@@ -1,0 +1,913 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  GraduationCap,
+  MapPin,
+  Monitor,
+  Sparkles,
+  Star,
+  MapPinned,
+  Wifi,
+} from "lucide-react";
+import { Logo } from "@/components/Logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  ACADEMIC_FIELDS,
+  DUMMY_MATCHED_MENTORS,
+  EXAM_OPTIONS,
+  GRADE_OPTIONS,
+  NON_ACADEMIC_FIELDS,
+  type DummyMentor,
+} from "@/constants/findMentorOptions";
+import {
+  FIND_MENTOR_MATCHES_PATH,
+  loadFindMentorPrefs,
+  saveFindMentorPrefs,
+  type AcademicIntent,
+  type FindMentorMode,
+  type FindMentorPrefs,
+  type FindMentorStep,
+  type FindMentorTrack,
+} from "@/lib/findMentorPrefs";
+import { buildLearningRequestFromPrefs } from "@/lib/buildLearningRequest";
+import { normalizeApiError } from "@/lib/apiError";
+import { navigateRequiringAuth } from "@/lib/postAuthRedirect";
+import { getStoredAccessToken } from "@/lib/sessionUser";
+import { endpoints, httpClient } from "@/services/api";
+import type { LearningRequestResponse } from "@/types";
+
+const BLUE = "#243B8F";
+const DARK = "#101A5C";
+
+const STEP_ORDER: FindMentorStep[] = [
+  "goal",
+  "fields",
+  "academic-detail",
+  "mode",
+  "location",
+  "matches",
+];
+
+function visibleSteps(prefs: FindMentorPrefs): FindMentorStep[] {
+  return STEP_ORDER.filter((s) => {
+    if (s === "academic-detail") return prefs.track === "academics";
+    if (s === "location") return prefs.mode === "offline" || prefs.mode === "both";
+    return true;
+  });
+}
+
+function stepIndex(prefs: FindMentorPrefs): number {
+  const steps = visibleSteps(prefs);
+  const i = steps.indexOf(prefs.step);
+  return i >= 0 ? i : 0;
+}
+
+function parseStepParam(value: string | null): FindMentorStep | null {
+  if (
+    value === "goal" ||
+    value === "fields" ||
+    value === "academic-detail" ||
+    value === "mode" ||
+    value === "location" ||
+    value === "matches"
+  ) {
+    return value;
+  }
+  return null;
+}
+
+function OptionCard({
+  selected,
+  onClick,
+  children,
+  className = "",
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative text-left transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#243B8F]/25 ${className} ${
+        selected
+          ? "ring-2 ring-[#243B8F] shadow-lg shadow-[#243B8F]/15 scale-[1.01]"
+          : "ring-1 ring-black/8 hover:ring-[#243B8F]/35 hover:shadow-md"
+      }`}
+    >
+      {selected ? (
+        <span className="absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#DFFF2F] text-[#101A5C]">
+          <Check className="h-3.5 w-3.5" strokeWidth={3} />
+        </span>
+      ) : null}
+      {children}
+    </button>
+  );
+}
+
+function MentorMatchCard({
+  mentor,
+  signedIn,
+  busy,
+  onStart,
+}: {
+  mentor: DummyMentor;
+  signedIn: boolean;
+  busy: boolean;
+  onStart: (mentor: DummyMentor) => void;
+}) {
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-black/8 shadow-sm shadow-black/5"
+    >
+      <div className="flex gap-4 p-5 sm:p-6">
+        <img
+          src={mentor.photo}
+          alt=""
+          className="h-20 w-20 shrink-0 rounded-2xl object-cover ring-1 ring-black/6"
+        />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-lg font-bold tracking-tight text-[#101A5C]">
+            {mentor.name}
+          </h3>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#F6F7F2] px-2 py-0.5 text-sm font-semibold text-[#101A5C]">
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              {mentor.rating.toFixed(1)}
+              <span className="font-medium text-[#626262]">
+                ({mentor.reviews})
+              </span>
+            </span>
+            {signedIn ? (
+              <span className="text-sm font-semibold tabular-nums text-[#243B8F]">
+                ₹{mentor.rate}/hr
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {mentor.subjects.map((s) => (
+              <span
+                key={s}
+                className="rounded-full bg-[#243B8F]/8 px-2.5 py-0.5 text-xs font-semibold text-[#243B8F]"
+              >
+                {s}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <ul className="space-y-1.5 border-t border-black/6 px-5 py-4 sm:px-6">
+        {mentor.qualifications.map((q) => (
+          <li
+            key={q}
+            className="flex items-start gap-2 text-sm leading-snug text-[#626262]"
+          >
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#243B8F]" />
+            {q}
+          </li>
+        ))}
+      </ul>
+      <div className="border-t border-black/6 px-5 py-4 sm:px-6">
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => onStart(mentor)}
+          className="w-full rounded-full bg-[#DFFF2F] text-[#101A5C] font-bold hover:bg-[#d4f520] disabled:opacity-50"
+        >
+          {busy ? "Creating request…" : "Start learning"}
+          {!busy ? <ArrowRight className="ml-2 h-4 w-4" /> : null}
+        </Button>
+        {!signedIn ? (
+          <p className="mt-2 text-center text-xs text-[#626262]">
+            Sign in to send a learning request to this mentor
+          </p>
+        ) : (
+          <p className="mt-2 text-center text-xs text-[#626262]">
+            We&apos;ll create your request and open your Learn dashboard
+          </p>
+        )}
+      </div>
+    </motion.article>
+  );
+}
+
+export function FindMentorFlowPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const signedIn = !!getStoredAccessToken();
+  const [submittingMentorId, setSubmittingMentorId] = useState<string | null>(
+    null
+  );
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const [prefs, setPrefs] = useState<FindMentorPrefs>(() => {
+    const stored = loadFindMentorPrefs();
+    const fromUrl = parseStepParam(searchParams.get("step"));
+    if (fromUrl === "matches") {
+      return { ...stored, step: "matches" };
+    }
+    return stored;
+  });
+
+  useEffect(() => {
+    saveFindMentorPrefs(prefs);
+  }, [prefs]);
+
+  useEffect(() => {
+    const fromUrl = parseStepParam(searchParams.get("step"));
+    if (fromUrl && fromUrl !== prefs.step) {
+      setPrefs((p) => ({ ...p, step: fromUrl }));
+    }
+    // Only react to URL changes (e.g. post-auth return)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  function update(patch: Partial<FindMentorPrefs>) {
+    setPrefs((p) => ({ ...p, ...patch }));
+  }
+
+  function goTo(step: FindMentorStep) {
+    update({ step });
+    if (step === "matches") {
+      setSearchParams({ step: "matches" }, { replace: true });
+    } else if (searchParams.get("step")) {
+      setSearchParams({}, { replace: true });
+    }
+  }
+
+  function goBack() {
+    const steps = visibleSteps(prefs);
+    const i = steps.indexOf(prefs.step);
+    if (i <= 0) {
+      navigate("/");
+      return;
+    }
+    goTo(steps[i - 1]!);
+  }
+
+  function goNextFromFields() {
+    if (prefs.fields.length === 0) return;
+    if (prefs.track === "academics") {
+      goTo("academic-detail");
+    } else {
+      goTo("mode");
+    }
+  }
+
+  function goNextFromAcademicDetail() {
+    const allGraded = prefs.fields.every((id) => !!prefs.fieldGrades[id]);
+    if (!allGraded || !prefs.intent) return;
+    if (prefs.intent === "exam" && !prefs.exam) return;
+    goTo("mode");
+  }
+
+  function goNextFromMode() {
+    if (!prefs.mode) return;
+    if (prefs.mode === "offline" || prefs.mode === "both") {
+      goTo("location");
+    } else {
+      goTo("matches");
+    }
+  }
+
+  function saveLocationAndContinue() {
+    if (!prefs.areaCode.trim()) return;
+    goTo("matches");
+  }
+
+  async function handleStartLearning(mentor: DummyMentor) {
+    if (!signedIn) {
+      navigateRequiringAuth(navigate, FIND_MENTOR_MATCHES_PATH, {
+        authPath: "/signup",
+      });
+      return;
+    }
+    if (submittingMentorId) return;
+
+    const payload = buildLearningRequestFromPrefs(prefs, {
+      mentorName: mentor.name,
+      mentorId: mentor.id,
+    });
+    if (!payload) {
+      setStartError("Tell us what you want to learn before starting.");
+      goTo("goal");
+      return;
+    }
+
+    setSubmittingMentorId(mentor.id);
+    setStartError(null);
+    try {
+      await httpClient.post<LearningRequestResponse>(
+        endpoints.requestCreate,
+        payload
+      );
+      navigate("/dashboard?mode=learn", { replace: true });
+    } catch (err) {
+      setStartError(normalizeApiError(err));
+    } finally {
+      setSubmittingMentorId(null);
+    }
+  }
+
+  const fieldOptions =
+    prefs.track === "non-academics" ? NON_ACADEMIC_FIELDS : ACADEMIC_FIELDS;
+
+  const progress = useMemo(() => {
+    const steps = visibleSteps(prefs);
+    const i = stepIndex(prefs);
+    return {
+      current: i + 1,
+      total: steps.length,
+      pct: Math.round((i / Math.max(steps.length - 1, 1)) * 100),
+    };
+  }, [prefs]);
+
+  const matchedMentors = useMemo(() => {
+    if (prefs.mode === "online") {
+      return DUMMY_MATCHED_MENTORS.filter((m) => m.mode.includes("online"));
+    }
+    if (prefs.mode === "offline") {
+      return DUMMY_MATCHED_MENTORS.filter((m) => m.mode.includes("offline"));
+    }
+    return DUMMY_MATCHED_MENTORS;
+  }, [prefs.mode]);
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F2] font-[Manrope,sans-serif]">
+      {/* Ambient background */}
+      <div
+        className="pointer-events-none fixed inset-0 opacity-[0.45]"
+        style={{
+          backgroundImage: `
+            radial-gradient(ellipse 80% 50% at 10% -10%, rgba(36,59,143,0.18), transparent),
+            radial-gradient(ellipse 60% 40% at 90% 10%, rgba(223,255,47,0.22), transparent),
+            radial-gradient(ellipse 50% 30% at 50% 100%, rgba(36,59,143,0.08), transparent)
+          `,
+        }}
+      />
+
+      <header className="sticky top-0 z-30 border-b border-black/6 bg-[#F6F7F2]/90 backdrop-blur-md">
+        <div className="mx-auto max-w-2xl px-4 py-3">
+          <div className="mb-3 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={goBack}
+              className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 transition-colors"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="h-4 w-4 text-[#101A5C]" />
+            </button>
+            <Link to="/" className="flex-1">
+              <Logo className="h-6 w-auto" />
+            </Link>
+            {prefs.step !== "matches" ? (
+              <span className="text-xs font-medium text-[#626262]">
+                Step {progress.current} of {progress.total}
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-[#626262]">Your matches</span>
+            )}
+          </div>
+          {prefs.step !== "matches" ? (
+            <>
+              <div className="mb-1.5 flex gap-1.5">
+                {Array.from({ length: progress.total }, (_, i) => (
+                  <div
+                    key={i}
+                    className={`h-1 flex-1 rounded-full transition-all duration-500 ${
+                      i < progress.current ? "bg-[#DFFF2F]" : "bg-black/10"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-[#626262]">{progress.pct}% complete</p>
+            </>
+          ) : null}
+        </div>
+      </header>
+
+      <main className="relative mx-auto max-w-2xl px-4 py-8 sm:py-12">
+        <AnimatePresence mode="wait">
+          {prefs.step === "goal" ? (
+            <motion.div
+              key="goal"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#243B8F]">
+                Find your mentor
+              </p>
+              <h1 className="text-3xl sm:text-4xl font-extrabold leading-tight text-[#101A5C]">
+                What do you want to get better at?{" "}
+                <span aria-hidden>👀</span>
+              </h1>
+              <p className="mt-3 text-base sm:text-lg text-[#626262] leading-relaxed">
+                One skill at a time. One step ahead.
+              </p>
+
+              <div className="mt-10 grid gap-4 sm:grid-cols-2">
+                <OptionCard
+                  selected={prefs.track === "academics"}
+                  onClick={() => {
+                    update({
+                      track: "academics" as FindMentorTrack,
+                      fields: [],
+                      fieldGrades: {},
+                      intent: null,
+                      exam: null,
+                    });
+                  }}
+                  className="rounded-3xl bg-white p-6 sm:p-7"
+                >
+                  <div
+                    className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl"
+                    style={{ backgroundColor: BLUE }}
+                  >
+                    <GraduationCap className="h-7 w-7 text-[#DFFF2F]" />
+                  </div>
+                  <h2 className="text-xl font-bold text-[#101A5C]">Academics</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#626262]">
+                    School subjects, competitive exams, and deeper understanding of
+                    concepts — matched to your grade and goals.
+                  </p>
+                </OptionCard>
+
+                <OptionCard
+                  selected={prefs.track === "non-academics"}
+                  onClick={() => {
+                    update({
+                      track: "non-academics" as FindMentorTrack,
+                      fields: [],
+                      fieldGrades: {},
+                      intent: null,
+                      exam: null,
+                    });
+                  }}
+                  className="rounded-3xl bg-white p-6 sm:p-7"
+                >
+                  <div
+                    className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl"
+                    style={{ backgroundColor: DARK }}
+                  >
+                    <BookOpen className="h-7 w-7 text-[#DFFF2F]" />
+                  </div>
+                  <h2 className="text-xl font-bold text-[#101A5C]">Non-Academics</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[#626262]">
+                    Music, fitness, coding, art, languages, sports — skills you grow
+                    with a mentor who meets you where you are.
+                  </p>
+                </OptionCard>
+              </div>
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={!prefs.track}
+                  onClick={() => goTo("fields")}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "fields" ? (
+            <motion.div
+              key="fields"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                {prefs.track === "academics"
+                  ? "Which subjects do you want to learn?"
+                  : "What do you want to learn?"}
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Pick one or more — you can refine later.
+              </p>
+
+              <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4">
+                {fieldOptions.map((field) => {
+                  const Icon = field.icon;
+                  const selected = prefs.fields.includes(field.id);
+                  return (
+                    <OptionCard
+                      key={field.id}
+                      selected={selected}
+                      onClick={() => {
+                        if (selected) {
+                          const nextGrades = { ...prefs.fieldGrades };
+                          delete nextGrades[field.id];
+                          update({
+                            fields: prefs.fields.filter((f) => f !== field.id),
+                            fieldGrades: nextGrades,
+                          });
+                        } else {
+                          update({
+                            fields: [...prefs.fields, field.id],
+                          });
+                        }
+                      }}
+                      className="rounded-2xl bg-white p-4 sm:p-5"
+                    >
+                      <div
+                        className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${
+                          selected ? "bg-[#DFFF2F]" : "bg-[#243B8F]/10"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-5 w-5 ${
+                            selected ? "text-[#101A5C]" : "text-[#243B8F]"
+                          }`}
+                        />
+                      </div>
+                      <p className="font-bold text-[#101A5C]">{field.label}</p>
+                      {field.hint ? (
+                        <p className="mt-0.5 text-xs text-[#626262]">{field.hint}</p>
+                      ) : null}
+                    </OptionCard>
+                  );
+                })}
+              </div>
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={prefs.fields.length === 0}
+                  onClick={goNextFromFields}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "academic-detail" ? (
+            <motion.div
+              key="academic-detail"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Tell us your level & goal
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Set a grade for each subject so we match mentors at the right pace.
+              </p>
+
+              <div className="mt-8 space-y-6">
+                {prefs.fields.map((fieldId) => {
+                  const field = ACADEMIC_FIELDS.find((f) => f.id === fieldId);
+                  if (!field) return null;
+                  const Icon = field.icon;
+                  return (
+                    <div
+                      key={fieldId}
+                      className="rounded-3xl bg-white p-5 ring-1 ring-black/6 sm:p-6"
+                    >
+                      <div className="mb-4 flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#243B8F]/10">
+                          <Icon className="h-5 w-5 text-[#243B8F]" />
+                        </div>
+                        <div>
+                          <h2 className="font-bold text-[#101A5C]">{field.label}</h2>
+                          <p className="text-xs text-[#626262]">
+                            Grade / level for this subject
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                        {GRADE_OPTIONS.map((g) => (
+                          <OptionCard
+                            key={g.id}
+                            selected={prefs.fieldGrades[fieldId] === g.id}
+                            onClick={() =>
+                              update({
+                                fieldGrades: {
+                                  ...prefs.fieldGrades,
+                                  [fieldId]: g.id,
+                                },
+                              })
+                            }
+                            className="rounded-2xl bg-[#F6F7F2] px-3 py-3 text-center"
+                          >
+                            <span className="text-sm font-semibold text-[#101A5C]">
+                              {g.label}
+                            </span>
+                          </OptionCard>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <h2 className="mt-8 mb-3 text-sm font-bold uppercase tracking-wider text-[#243B8F]">
+                How do you want to learn?
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <OptionCard
+                  selected={prefs.intent === "exam"}
+                  onClick={() =>
+                    update({ intent: "exam" as AcademicIntent, exam: prefs.exam })
+                  }
+                  className="rounded-2xl bg-white p-5"
+                >
+                  <p className="font-bold text-[#101A5C]">For a specific exam</p>
+                  <p className="mt-1 text-sm text-[#626262]">
+                    JEE, NEET, boards, olympiads, and more.
+                  </p>
+                </OptionCard>
+                <OptionCard
+                  selected={prefs.intent === "casual"}
+                  onClick={() =>
+                    update({ intent: "casual" as AcademicIntent, exam: null })
+                  }
+                  className="rounded-2xl bg-white p-5"
+                >
+                  <p className="font-bold text-[#101A5C]">Understand a subject</p>
+                  <p className="mt-1 text-sm text-[#626262]">
+                    Casual depth — concepts at your own pace.
+                  </p>
+                </OptionCard>
+              </div>
+
+              {prefs.intent === "exam" ? (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  className="mt-6"
+                >
+                  <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#243B8F]">
+                    Which exam?
+                  </h2>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {EXAM_OPTIONS.map((e) => (
+                      <OptionCard
+                        key={e.id}
+                        selected={prefs.exam === e.id}
+                        onClick={() => update({ exam: e.id })}
+                        className="rounded-2xl bg-white px-3 py-3 text-center"
+                      >
+                        <span className="text-sm font-semibold text-[#101A5C]">
+                          {e.label}
+                        </span>
+                      </OptionCard>
+                    ))}
+                  </div>
+                </motion.div>
+              ) : null}
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={
+                    !prefs.fields.every((id) => !!prefs.fieldGrades[id]) ||
+                    !prefs.intent ||
+                    (prefs.intent === "exam" && !prefs.exam)
+                  }
+                  onClick={goNextFromAcademicDetail}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "mode" ? (
+            <motion.div
+              key="mode"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Online, offline, or both?
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Choose how you prefer to learn with your mentor.
+              </p>
+
+              <div className="mt-8 grid gap-3">
+                {(
+                  [
+                    {
+                      id: "online" as FindMentorMode,
+                      title: "Online",
+                      desc: "Video sessions from anywhere — flexible and easy to start.",
+                      icon: Wifi,
+                    },
+                    {
+                      id: "offline" as FindMentorMode,
+                      title: "Offline",
+                      desc: "In-person sessions near you.",
+                      icon: MapPinned,
+                    },
+                    {
+                      id: "both" as FindMentorMode,
+                      title: "Both",
+                      desc: "Stay open — online when needed, offline when it works.",
+                      icon: Monitor,
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <OptionCard
+                      key={opt.id}
+                      selected={prefs.mode === opt.id}
+                      onClick={() => update({ mode: opt.id })}
+                      className="flex items-start gap-4 rounded-2xl bg-white p-5"
+                    >
+                      <div
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${
+                          prefs.mode === opt.id
+                            ? "bg-[#DFFF2F]"
+                            : "bg-[#243B8F]/10"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-5 w-5 ${
+                            prefs.mode === opt.id
+                              ? "text-[#101A5C]"
+                              : "text-[#243B8F]"
+                          }`}
+                        />
+                      </div>
+                      <div>
+                        <p className="font-bold text-[#101A5C]">{opt.title}</p>
+                        <p className="mt-1 text-sm text-[#626262]">{opt.desc}</p>
+                      </div>
+                    </OptionCard>
+                  );
+                })}
+              </div>
+
+              <p className="mt-5 text-sm leading-relaxed text-[#626262]">
+                <span className="font-semibold text-[#101A5C]">*</span> Offline
+                scheduling is subject to availability of mentors in your area.
+              </p>
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={!prefs.mode}
+                  onClick={goNextFromMode}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "location" ? (
+            <motion.div
+              key="location"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#243B8F]">
+                <MapPin className="h-7 w-7 text-[#DFFF2F]" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Where should we look?
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Share your area so we can check offline mentor availability nearby.
+              </p>
+
+              <div className="mt-8 space-y-4 rounded-3xl bg-white p-5 sm:p-6 ring-1 ring-black/6">
+                <div>
+                  <label
+                    htmlFor="area-code"
+                    className="mb-1.5 block text-sm font-semibold text-[#101A5C]"
+                  >
+                    Area / PIN code <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    id="area-code"
+                    value={prefs.areaCode}
+                    onChange={(e) => update({ areaCode: e.target.value })}
+                    placeholder="e.g. 560001"
+                    className="rounded-2xl border-black/10 bg-[#F6F7F2]"
+                    inputMode="numeric"
+                    autoComplete="postal-code"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="address"
+                    className="mb-1.5 block text-sm font-semibold text-[#101A5C]"
+                  >
+                    Address{" "}
+                    <span className="font-normal text-[#626262]">(optional)</span>
+                  </label>
+                  <Input
+                    id="address"
+                    value={prefs.address}
+                    onChange={(e) => update({ address: e.target.value })}
+                    placeholder="Neighbourhood, landmark, or locality"
+                    className="rounded-2xl border-black/10 bg-[#F6F7F2]"
+                    autoComplete="street-address"
+                  />
+                </div>
+                <p className="text-xs text-[#626262]">
+                  We&apos;ll save this with your preferences so mentors can be matched
+                  for offline sessions.
+                </p>
+              </div>
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={!prefs.areaCode.trim()}
+                  onClick={saveLocationAndContinue}
+                  className="w-full sm:w-auto rounded-full bg-[#DFFF2F] px-8 font-bold text-[#101A5C] hover:bg-[#d4f520] disabled:opacity-40"
+                >
+                  Save &amp; see mentors <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "matches" ? (
+            <motion.div
+              key="matches"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Mentors who fit your needs
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Based on what you shared
+                {prefs.fields.length > 0
+                  ? ` — ${prefs.fields.length} focus area${
+                      prefs.fields.length > 1 ? "s" : ""
+                    }`
+                  : ""}
+                {prefs.mode ? ` · ${prefs.mode}` : ""}
+                {prefs.areaCode ? ` · ${prefs.areaCode}` : ""}.
+                {signedIn
+                  ? " Pick a mentor — we’ll create your request and take you to Learn."
+                  : " Start learning to sign in, then request a mentor."}
+              </p>
+
+              {startError ? (
+                <p
+                  className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                  role="alert"
+                >
+                  {startError}
+                </p>
+              ) : null}
+
+              <div className="mt-8 grid gap-5">
+                {matchedMentors.map((mentor, i) => (
+                  <motion.div
+                    key={mentor.id}
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.06 }}
+                  >
+                    <MentorMatchCard
+                      mentor={mentor}
+                      signedIn={signedIn}
+                      busy={submittingMentorId === mentor.id}
+                      onStart={handleStartLearning}
+                    />
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </main>
+    </div>
+  );
+}

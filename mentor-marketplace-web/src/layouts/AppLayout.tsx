@@ -20,6 +20,7 @@ export function AppLayout() {
     location.pathname === "/profiles/mentee" ||
     location.pathname === "/profiles/mentor" ||
     location.pathname === "/mentor-onboarding" ||
+    location.pathname === "/find-mentor" ||
     location.pathname === "/search" ||
     location.pathname === "/search/offline" ||
     (location.pathname.startsWith("/mentors/") &&
@@ -76,7 +77,7 @@ export function AppLayout() {
                   Dashboard
                 </Link>
                 <Link
-                  to="/requests/create"
+                  to="/find-mentor"
                   className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"
                 >
                   Learn

@@ -439,12 +439,12 @@ export function DashboardPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => navigate("/requests/create")}
+                  onClick={() => navigate("/find-mentor")}
                   className="flex w-full items-center gap-3 rounded-2xl border border-[#243B8F]/15 bg-white p-4 transition-colors hover:border-[#243B8F]/40"
                 >
                   <Search className="h-5 w-5 text-[#243B8F]" />
                   <span className="flex-1 text-left text-slate-500">
-                    Create a learning request...
+                    Find a mentor...
                   </span>
                   <ChevronRight className="h-5 w-5 text-[#243B8F]/50" />
                 </button>
@@ -526,10 +526,10 @@ export function DashboardPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigate("/requests/create")}
+                          onClick={() => navigate("/find-mentor")}
                           className="w-full rounded-xl bg-[#243B8F] py-2.5 text-sm font-medium text-white transition hover:bg-[#101A5C]"
                         >
-                          Update Request
+                          Find another mentor
                         </button>
                       </div>
                     ))
