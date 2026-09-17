@@ -70,6 +70,16 @@ app:
     # Web client ID from Google Cloud Console (OAuth 2.0 Client IDs)
     client-id: ${GOOGLE_CLIENT_ID:}
 
+  # Learning-request ops alerts (SMTP). When unset, notification is logged only.
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:}
+    learning-request-notify-to: ${MAIL_LEARNING_REQUEST_NOTIFY_TO:dubeyanmol228@gmail.com,vivekspeaks1010@gmail.com}
+
   jwt:
     secret: ${JWT_SECRET:replace-with-strong-secret}
     issuer: ${JWT_ISSUER:mentor-marketplace}
