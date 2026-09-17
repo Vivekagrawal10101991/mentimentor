@@ -7,12 +7,21 @@ import { endpoints, httpClient } from "@/services/api";
 
 type DeleteAccountSectionProps = {
   className?: string;
+  /**
+   * - default: full-width rose outline (account details)
+   * - quiet: compact muted control for profile Account card
+   * - subtle: tiny text link
+   */
+  variant?: "default" | "quiet" | "subtle";
 };
 
 /**
  * Two-step delete account control: primary button, then an "Are you sure?" confirm.
  */
-export function DeleteAccountSection({ className = "" }: DeleteAccountSectionProps) {
+export function DeleteAccountSection({
+  className = "",
+  variant = "default",
+}: DeleteAccountSectionProps) {
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -39,24 +48,58 @@ export function DeleteAccountSection({ className = "" }: DeleteAccountSectionPro
     }
   }
 
+  const triggerClass =
+    variant === "subtle"
+      ? "mx-auto block text-xs text-slate-400 underline-offset-2 transition hover:text-slate-600 hover:underline"
+      : variant === "quiet"
+        ? "inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-slate-500 transition hover:bg-slate-100 hover:text-rose-600"
+        : "flex h-12 w-full items-center justify-center rounded-xl border border-rose-300 text-rose-600 transition hover:bg-rose-50";
+
   return (
     <div className={className}>
       {!confirming ? (
         <button
           type="button"
-          className="flex h-12 w-full items-center justify-center rounded-xl border border-rose-300 text-rose-600 transition hover:bg-rose-50"
+          className={triggerClass}
           onClick={() => {
             setErrorMessage(null);
             setConfirming(true);
           }}
         >
-          <Trash2 className="mr-2 h-5 w-5" aria-hidden />
-          Delete account
+          {variant === "subtle" ? (
+            "Delete account"
+          ) : (
+            <>
+              <Trash2
+                className={variant === "quiet" ? "h-4 w-4" : "mr-2 h-5 w-5"}
+                aria-hidden
+              />
+              Delete account
+            </>
+          )}
         </button>
       ) : (
-        <div className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
-          <p className="text-sm font-semibold text-rose-900">Are you sure?</p>
-          <p className="text-sm text-rose-800">
+        <div
+          className={
+            variant === "default"
+              ? "space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4"
+              : "space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+          }
+        >
+          <p
+            className={
+              variant === "default"
+                ? "text-sm font-semibold text-rose-900"
+                : "text-sm font-semibold text-slate-800"
+            }
+          >
+            Are you sure?
+          </p>
+          <p
+            className={
+              variant === "default" ? "text-sm text-rose-800" : "text-sm text-slate-600"
+            }
+          >
             This permanently deletes your account, profiles, bookings, and related data.
             This cannot be undone.
           </p>

@@ -1,29 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
   BookOpen,
   Calendar,
   ChevronRight,
   Clock,
-  Home as HomeIcon,
   IndianRupee,
   MapPin,
-  MessageCircle,
-  Plus,
   Search,
   TrendingUp,
-  User,
   Users,
   Video,
 } from "lucide-react";
+import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
 import { normalizeApiError } from "@/lib/apiError";
 import { getStoredAccessToken } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
-import type { LearningRequestResponse, UserDashboardResponse } from "@/types";
+import type {
+  LearningRequestResponse,
+  UserDashboardResponse,
+} from "@/types";
 
 type DashboardMode = "learn" | "teach";
-type ActiveTab = "home" | "sessions" | "messages" | "profile";
 
 function statusClass(status: string) {
   const normalized = status.toLowerCase();
@@ -36,6 +35,29 @@ function statusClass(status: string) {
   return "bg-slate-100 text-slate-700";
 }
 
+function isCompletedStatus(status: string) {
+  const normalized = status.toLowerCase();
+  return (
+    normalized.includes("complete") ||
+    normalized.includes("ended") ||
+    normalized.includes("done")
+  );
+}
+
+function isUpcomingStatus(status: string) {
+  const normalized = status.toLowerCase();
+  if (isCompletedStatus(normalized)) return false;
+  if (
+    normalized.includes("reject") ||
+    normalized.includes("cancel") ||
+    normalized.includes("fail") ||
+    normalized.includes("decline")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function formatCountdown(seconds: number | null | undefined) {
   if (seconds == null || seconds < 0) return null;
   const m = Math.floor(seconds / 60);
@@ -45,6 +67,7 @@ function formatCountdown(seconds: number | null | undefined) {
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<UserDashboardResponse | null>(null);
   const [mentorRequests, setMentorRequests] = useState<LearningRequestResponse[]>([]);
   const [mentorRequestError, setMentorRequestError] = useState<string | null>(
@@ -54,7 +77,9 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentMode, setCurrentMode] = useState<DashboardMode>("learn");
-  const [activeTab, setActiveTab] = useState<ActiveTab>("home");
+  const [activeTab, setActiveTab] = useState<AppBottomTab>(
+    searchParams.get("tab") === "sessions" ? "sessions" : "home"
+  );
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
@@ -80,7 +105,10 @@ export function DashboardPage() {
         if (cancelled) return;
         setData(dashboardRes.data);
         setMentorRequests(mentorRequestsRes);
-        if (dashboardRes.data.mentor) {
+        const modeParam = new URLSearchParams(window.location.search).get("mode");
+        if (modeParam === "learn" || modeParam === "teach") {
+          setCurrentMode(modeParam);
+        } else if (dashboardRes.data.mentor) {
           setCurrentMode("teach");
         }
       })
@@ -93,14 +121,61 @@ export function DashboardPage() {
     return () => {
       cancelled = true;
     };
+    // Intentionally load once on mount; mode comes from URL separately.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const modeParam = searchParams.get("mode");
+    if (modeParam === "learn" || modeParam === "teach") {
+      setCurrentMode(modeParam);
+    }
+    setActiveTab(searchParams.get("tab") === "sessions" ? "sessions" : "home");
+  }, [searchParams]);
+
   const learningRequests = data?.mentee?.learningRequests ?? [];
-  const upcomingSessions = useMemo(
-    () => learningRequests.slice(0, 2),
+
+  const teachUpcoming = useMemo(
+    () => mentorRequests.filter((request) => isUpcomingStatus(request.status)),
+    [mentorRequests]
+  );
+  const teachCompleted = useMemo(
+    () => mentorRequests.filter((request) => isCompletedStatus(request.status)),
+    [mentorRequests]
+  );
+
+  const learnUpcoming = useMemo(
+    () => learningRequests.filter((request) => isUpcomingStatus(request.status)),
     [learningRequests]
   );
-  const mentorSkills = data?.mentor?.skillSummaries ?? [];
+  const learnCompleted = useMemo(
+    () => learningRequests.filter((request) => isCompletedStatus(request.status)),
+    [learningRequests]
+  );
+
+  const historyEntries = useMemo(
+    () => (data?.learningHistory ?? []).filter((entry) => entry.trim().length > 0),
+    [data?.learningHistory]
+  );
+
+  const upcomingSessions = useMemo(
+    () => learnUpcoming.slice(0, 2),
+    [learnUpcoming]
+  );
+
+  function goHomeTab() {
+    navigate("/");
+  }
+
+  function goSessionsTab() {
+    setActiveTab("sessions");
+    navigate(
+      currentMode === "teach"
+        ? "/dashboard?mode=teach&tab=sessions"
+        : "/dashboard?mode=learn&tab=sessions",
+      { replace: true }
+    );
+  }
 
   function remainingFor(request: LearningRequestResponse) {
     if (request.status !== "AWAITING_CONFIRMATION") return null;
@@ -183,54 +258,171 @@ export function DashboardPage() {
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
         <div className="px-4 py-4">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">
-                {currentMode === "learn" ? "Learn" : "Teach"}
-              </h1>
-              <p className="text-sm text-slate-600">Welcome back!</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("messages");
-                navigate("/profiles");
-              }}
-              className="relative rounded-full p-2 transition-colors hover:bg-slate-100"
-            >
-              <MessageCircle className="h-6 w-6 text-slate-700" />
-              <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-rose-500" />
-            </button>
+          <div className="mb-4">
+            <h1 className="text-2xl font-bold text-[#101A5C]">
+              {activeTab === "sessions"
+                ? "Sessions"
+                : currentMode === "learn"
+                  ? "Learn"
+                  : "Teach"}
+            </h1>
+            <p className="text-sm text-slate-600">
+              {activeTab === "sessions"
+                ? "Upcoming and completed classes"
+                : "Welcome back!"}
+            </p>
           </div>
 
-          <div className="flex rounded-full bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setCurrentMode("learn")}
-              className={`flex-1 rounded-full px-4 py-2 text-sm font-medium transition-all ${
-                currentMode === "learn"
-                  ? "bg-white text-indigo-600 shadow-sm"
-                  : "text-slate-600"
-              }`}
-            >
-              Learn Mode
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentMode("teach")}
-              className={`flex-1 rounded-full px-4 py-2 text-sm font-medium transition-all ${
-                currentMode === "teach"
-                  ? "bg-white text-purple-600 shadow-sm"
-                  : "text-slate-600"
-              }`}
-            >
-              Teach Mode
-            </button>
-          </div>
+          {activeTab === "home" ? (
+            <div className="flex rounded-full bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentMode("learn");
+                  navigate("/dashboard?mode=learn", { replace: true });
+                }}
+                className={`flex-1 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+                  currentMode === "learn"
+                    ? "bg-white text-[#243B8F] shadow-sm"
+                    : "text-slate-600"
+                }`}
+              >
+                Learn Mode
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentMode("teach");
+                  navigate("/dashboard?mode=teach", { replace: true });
+                }}
+                className={`flex-1 rounded-full px-4 py-2 text-sm font-medium transition-all ${
+                  currentMode === "teach"
+                    ? "bg-white text-[#243B8F] shadow-sm"
+                    : "text-slate-600"
+                }`}
+              >
+                Teach Mode
+              </button>
+            </div>
+          ) : null}
         </div>
       </header>
 
       <div className="px-4 py-6">
+        {activeTab === "sessions" ? (
+          <div className="space-y-6">
+            <section>
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">
+                <Calendar className="h-5 w-5 text-[#243B8F]" aria-hidden />
+                Upcoming Sessions
+              </h2>
+              <div className="space-y-3">
+                {currentMode === "teach" ? (
+                  teachUpcoming.length === 0 ? (
+                    <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-sm text-slate-600">
+                      No upcoming teaching sessions yet.
+                    </div>
+                  ) : (
+                    teachUpcoming.map((session) => (
+                      <SessionCard
+                        key={session.id}
+                        title={`${session.category} · ${session.subcategory}`}
+                        subtitle={session.preferredSchedule || session.scheduleType}
+                        status={session.status}
+                        mode={session.mode}
+                        meta={session.locationPreference ?? undefined}
+                      />
+                    ))
+                  )
+                ) : learnUpcoming.length === 0 ? (
+                  <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-sm text-slate-600">
+                    No upcoming sessions yet.
+                  </div>
+                ) : (
+                  learnUpcoming.map((session) => (
+                    <SessionCard
+                      key={session.id}
+                      title={`${session.category} · ${session.subcategory}`}
+                      subtitle={session.scheduleType}
+                      status={session.status}
+                      mode={session.mode}
+                      meta={
+                        session.createdAt
+                          ? new Date(session.createdAt).toLocaleDateString()
+                          : undefined
+                      }
+                    />
+                  ))
+                )}
+              </div>
+            </section>
+
+            <section>
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">
+                <BookOpen className="h-5 w-5 text-[#243B8F]" aria-hidden />
+                Completed Classes
+              </h2>
+              <div className="space-y-3">
+                {currentMode === "teach" ? (
+                  teachCompleted.length === 0 && historyEntries.length === 0 ? (
+                    <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-sm text-slate-600">
+                      No completed classes yet.
+                    </div>
+                  ) : (
+                    <>
+                      {teachCompleted.map((session) => (
+                        <SessionCard
+                          key={session.id}
+                          title={`${session.category} · ${session.subcategory}`}
+                          subtitle={session.preferredSchedule || session.scheduleType}
+                          status={session.status}
+                          mode={session.mode}
+                        />
+                      ))}
+                      {historyEntries.map((entry) => (
+                        <div
+                          key={entry}
+                          className="rounded-2xl border border-[#243B8F]/15 bg-white p-4"
+                        >
+                          <p className="font-semibold text-[#101A5C]">{entry}</p>
+                        </div>
+                      ))}
+                    </>
+                  )
+                ) : learnCompleted.length === 0 && historyEntries.length === 0 ? (
+                  <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-sm text-slate-600">
+                    No completed classes yet.
+                  </div>
+                ) : (
+                  <>
+                    {learnCompleted.map((session) => (
+                      <SessionCard
+                        key={session.id}
+                        title={`${session.category} · ${session.subcategory}`}
+                        subtitle={session.scheduleType}
+                        status={session.status}
+                        mode={session.mode}
+                        meta={
+                          session.createdAt
+                            ? new Date(session.createdAt).toLocaleDateString()
+                            : undefined
+                        }
+                      />
+                    ))}
+                    {historyEntries.map((entry) => (
+                      <div
+                        key={entry}
+                        className="rounded-2xl border border-[#243B8F]/15 bg-white p-4"
+                      >
+                        <p className="font-semibold text-[#101A5C]">{entry}</p>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        ) : (
         <AnimatePresence mode="wait">
           {currentMode === "learn" ? (
             <motion.div
@@ -242,19 +434,19 @@ export function DashboardPage() {
               className="space-y-6"
             >
               <div>
-                <h2 className="mb-3 text-lg font-semibold text-slate-900">
+                <h2 className="mb-3 text-lg font-semibold text-[#101A5C]">
                   What do you want to learn?
                 </h2>
                 <button
                   type="button"
                   onClick={() => navigate("/requests/create")}
-                  className="flex w-full items-center gap-3 rounded-2xl border-2 border-slate-200 bg-white p-4 transition-colors hover:border-indigo-300"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#243B8F]/15 bg-white p-4 transition-colors hover:border-[#243B8F]/40"
                 >
-                  <Search className="h-5 w-5 text-slate-400" />
+                  <Search className="h-5 w-5 text-[#243B8F]" />
                   <span className="flex-1 text-left text-slate-500">
                     Create a learning request...
                   </span>
-                  <ChevronRight className="h-5 w-5 text-slate-300" />
+                  <ChevronRight className="h-5 w-5 text-[#243B8F]/50" />
                 </button>
               </div>
 
@@ -262,60 +454,60 @@ export function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => navigate("/search")}
-                  className="rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500 p-4 text-left text-white"
+                  className="rounded-2xl bg-[#101A5C] p-4 text-left text-white transition hover:bg-[#0c1447]"
                 >
-                  <MapPin className="mb-2 h-6 w-6" />
+                  <MapPin className="mb-2 h-6 w-6 text-[#DFFF2F]" />
                   <p className="font-semibold">Find Nearby</p>
-                  <p className="text-xs opacity-90">Discover local mentors</p>
+                  <p className="text-xs text-white/70">Discover local mentors</p>
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate("/profiles/mentee")}
-                  className="rounded-2xl bg-gradient-to-br from-emerald-500 to-green-500 p-4 text-left text-white"
+                  className="rounded-2xl bg-[#243B8F] p-4 text-left text-white transition hover:bg-[#1c2f75]"
                 >
-                  <Users className="mb-2 h-6 w-6" />
+                  <Users className="mb-2 h-6 w-6 text-[#DFFF2F]" />
                   <p className="font-semibold">Preferences</p>
-                  <p className="text-xs opacity-90">Update learning profile</p>
+                  <p className="text-xs text-white/70">Update learning profile</p>
                 </button>
               </div>
 
               <div>
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-slate-900">
+                  <h2 className="text-lg font-semibold text-[#101A5C]">
                     Upcoming Sessions
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("sessions")}
-                    className="text-sm text-indigo-600 hover:text-indigo-700"
+                    onClick={goSessionsTab}
+                    className="text-sm font-medium text-[#243B8F] hover:text-[#101A5C]"
                   >
                     View all
                   </button>
                 </div>
                 <div className="space-y-3">
                   {upcomingSessions.length === 0 ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+                    <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-sm text-slate-600">
                       No upcoming requests yet. Create one to get matched.
                     </div>
                   ) : (
                     upcomingSessions.map((session) => (
                       <div
                         key={session.id}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-md"
+                        className="rounded-2xl border border-[#243B8F]/15 bg-white p-4"
                       >
-                        <div className="mb-3 flex items-start justify-between">
+                        <div className="mb-3 flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="font-semibold text-slate-900">
+                            <h3 className="font-semibold text-[#101A5C]">
                               {session.category} · {session.subcategory}
                             </h3>
                             <p className="text-sm text-slate-600">
-                              Request ID: {session.id}
+                              {session.scheduleType}
                             </p>
                           </div>
                           <span
-                            className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(session.status)}`}
+                            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${statusClass(session.status)}`}
                           >
-                            {session.status}
+                            {session.status.replaceAll("_", " ")}
                           </span>
                         </div>
                         <div className="mb-3 flex items-center gap-4 text-sm text-slate-600">
@@ -335,55 +527,12 @@ export function DashboardPage() {
                         <button
                           type="button"
                           onClick={() => navigate("/requests/create")}
-                          className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700"
+                          className="w-full rounded-xl bg-[#243B8F] py-2.5 text-sm font-medium text-white transition hover:bg-[#101A5C]"
                         >
                           Update Request
                         </button>
                       </div>
                     ))
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    Recommended for you
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/")}
-                    className="text-sm text-indigo-600 hover:text-indigo-700"
-                  >
-                    See more
-                  </button>
-                </div>
-                <div className="space-y-3">
-                  {(mentorSkills.length ? mentorSkills : ["Math", "Coding"]).map(
-                    (skill, index) => (
-                      <div
-                        key={`${skill}-${index}`}
-                        className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 transition-shadow hover:shadow-md"
-                        onClick={() => navigate("/")}
-                      >
-                        <div className="flex items-start gap-4">
-                          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500">
-                            <BookOpen className="h-6 w-6 text-white" />
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-slate-900">
-                              {skill}
-                            </h3>
-                            <p className="mb-2 text-sm text-slate-600">
-                              Explore mentors and sessions in this topic
-                            </p>
-                            <div className="text-sm text-slate-500">
-                              Based on your dashboard activity
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )
                   )}
                 </div>
               </div>
@@ -418,12 +567,12 @@ export function DashboardPage() {
                 </div>
               </div>
 
-              {data.mentor?.onboardingStatus !== "COMPLETED" ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                  <p className="mb-1 text-sm font-semibold text-amber-950">
+              {data.mentor && data.mentor.onboardingStatus !== "COMPLETED" ? (
+                <div className="rounded-2xl border border-[#243B8F]/20 bg-[#243B8F]/5 p-4">
+                  <p className="mb-1 text-sm font-semibold text-[#101A5C]">
                     Finish your mentor profile before teaching
                   </p>
-                  <p className="mb-3 text-sm text-amber-900/80">
+                  <p className="mb-3 text-sm text-slate-600">
                     Your saved progress is waiting. Complete pending quizzes, interview, or
                     verification to start accepting requests.
                   </p>
@@ -437,13 +586,27 @@ export function DashboardPage() {
                 </div>
               ) : null}
 
-              {data.mentor?.onboardingStatus === "COMPLETED" ? (
+              {!data.mentor ? (
+                <div className="rounded-2xl border border-dashed border-[#243B8F]/30 bg-white p-5">
+                  <p className="mb-1 font-semibold text-slate-900">Become a mentor</p>
+                  <p className="mb-3 text-sm text-slate-600">
+                    Set up your teaching profile to start receiving mentoring requests.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/profiles/mentor")}
+                    className="rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white"
+                  >
+                    Become a mentor →
+                  </button>
+                </div>
+              ) : data.mentor.onboardingStatus === "COMPLETED" ? (
               <div>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-slate-900">
                     New Mentoring Requests
                   </h2>
-                  <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-medium text-rose-700">
+                  <span className="rounded-full bg-[#243B8F]/10 px-2.5 py-1 text-xs font-medium text-[#243B8F]">
                     {mentorRequests.length} open
                   </span>
                 </div>
@@ -564,43 +727,31 @@ export function DashboardPage() {
                   )}
                 </div>
               </div>
-              ) : !data.mentor ? (
-                <div className="rounded-2xl border border-dashed border-[#243B8F]/30 bg-white p-5">
-                  <p className="mb-1 font-semibold text-slate-900">Become a mentor</p>
-                  <p className="mb-3 text-sm text-slate-600">
-                    Set up your teaching profile to start receiving mentoring requests.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/profiles/mentor")}
-                    className="rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white"
-                  >
-                    Become a mentor →
-                  </button>
-                </div>
               ) : null}
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h3 className="mb-4 flex items-center gap-2 font-semibold text-slate-900">
-                  <TrendingUp className="h-5 w-5 text-purple-600" />
+              <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-5">
+                <h3 className="mb-4 flex items-center gap-2 font-semibold text-[#101A5C]">
+                  <TrendingUp className="h-5 w-5 text-[#243B8F]" />
                   Your Performance
                 </h3>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-600">Mentor test</span>
-                    <span className="font-semibold">{data.mentor?.testStatus ?? "N/A"}</span>
+                    <span className="font-semibold text-[#101A5C]">
+                      {data.mentor?.testStatus ?? "—"}
+                    </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-600">
                       Sessions Completed
                     </span>
-                    <span className="font-semibold">
+                    <span className="font-semibold text-[#101A5C]">
                       {data.learningHistory.length}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-slate-600">Price guidance</span>
-                    <span className="font-semibold text-emerald-600">
+                    <span className="font-semibold text-[#243B8F]">
                       ₹{data.recommendedPrice}/hr
                     </span>
                   </div>
@@ -609,75 +760,61 @@ export function DashboardPage() {
             </motion.div>
           )}
         </AnimatePresence>
+        )}
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 border-t border-slate-200 bg-white px-2 py-2 shadow-lg">
-        <div className="mx-auto flex max-w-lg items-center justify-around">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("home");
-              navigate("/dashboard");
-            }}
-            className={`flex flex-col items-center gap-1 rounded-xl px-4 py-2 transition-colors ${
-              activeTab === "home" ? "bg-indigo-50 text-indigo-600" : "text-slate-600"
-            }`}
-          >
-            <HomeIcon className="h-6 w-6" />
-            <span className="text-xs font-medium">Home</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("sessions")}
-            className={`flex flex-col items-center gap-1 rounded-xl px-4 py-2 transition-colors ${
-              activeTab === "sessions"
-                ? "bg-indigo-50 text-indigo-600"
-                : "text-slate-600"
-            }`}
-          >
-            <Calendar className="h-6 w-6" />
-            <span className="text-xs font-medium">Sessions</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/requests/create")}
-            className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 shadow-lg"
-          >
-            <Plus className="h-6 w-6 text-white" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("messages");
-              navigate("/profiles");
-            }}
-            className={`relative flex flex-col items-center gap-1 rounded-xl px-4 py-2 transition-colors ${
-              activeTab === "messages"
-                ? "bg-indigo-50 text-indigo-600"
-                : "text-slate-600"
-            }`}
-          >
-            <MessageCircle className="h-6 w-6" />
-            <span className="text-xs font-medium">Messages</span>
-            <span className="absolute right-2 top-1 h-2 w-2 rounded-full bg-rose-500" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("profile");
-              navigate("/profiles");
-            }}
-            className={`flex flex-col items-center gap-1 rounded-xl px-4 py-2 transition-colors ${
-              activeTab === "profile"
-                ? "bg-indigo-50 text-indigo-600"
-                : "text-slate-600"
-            }`}
-          >
-            <User className="h-6 w-6" />
-            <span className="text-xs font-medium">Profile</span>
-          </button>
+      <AppBottomNav
+        active={activeTab === "sessions" ? "sessions" : null}
+        onHome={goHomeTab}
+        onSessions={goSessionsTab}
+        onProfile={() => navigate("/profiles")}
+      />
+    </div>
+  );
+}
+
+function SessionCard({
+  title,
+  subtitle,
+  status,
+  mode,
+  meta,
+}: {
+  title: string;
+  subtitle?: string | null;
+  status: string;
+  mode: string;
+  meta?: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#243B8F]/15 bg-white p-4">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-[#101A5C]">{title}</h3>
+          {subtitle ? <p className="text-sm text-slate-600">{subtitle}</p> : null}
         </div>
-      </nav>
+        <span
+          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${statusClass(status)}`}
+        >
+          {status.replaceAll("_", " ")}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+        {meta ? (
+          <span className="flex items-center gap-1">
+            <Clock className="h-4 w-4" />
+            {meta}
+          </span>
+        ) : null}
+        <span className="flex items-center gap-1">
+          {mode === "online" ? (
+            <Video className="h-4 w-4" />
+          ) : (
+            <MapPin className="h-4 w-4" />
+          )}
+          {mode}
+        </span>
+      </div>
     </div>
   );
 }

@@ -1,30 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
 import {
-  ArrowLeft,
   ArrowRight,
-  BookOpen,
   GraduationCap,
+  Home,
+  LayoutDashboard,
   Pencil,
+  Settings,
   Sparkles,
   Upload,
 } from "lucide-react";
-import { Logo } from "@/components/Logo";
+import { AppBottomNav } from "@/components/AppBottomNav";
+import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
-import { getStoredAccessToken } from "@/lib/sessionUser";
+import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
   Interest,
   InterestsEnvelope,
   UserDashboardResponse,
-  UserProfileEnvelope,
 } from "@/types";
-
-const BLUE = "#243B8F";
-const DARK = "#101A5C";
-const LIME = "#DFFF2F";
 
 function interestLabel(interest: Interest): string {
   const category = ONBOARDING_CATEGORIES.find((c) => c.id === interest.categoryId);
@@ -53,9 +49,16 @@ function uniqueLabels(values: string[]): string[] {
   return out;
 }
 
+function isUnauthorized(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return false;
+  }
+  const status = (error as { response?: { status?: number } }).response?.status;
+  return status === 401;
+}
+
 export function PostLoginHubPage() {
   const navigate = useNavigate();
-  const [displayName, setDisplayName] = useState<string | null>(null);
   const [learningLabels, setLearningLabels] = useState<string[]>([]);
   const [teachingLabels, setTeachingLabels] = useState<string[]>([]);
   const [hasMentorProfile, setHasMentorProfile] = useState(false);
@@ -64,64 +67,56 @@ export function PostLoginHubPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadHub = useCallback(async () => {
-    const [profileResult, interestsResult, dashboardResult] = await Promise.allSettled([
-      httpClient.get<UserProfileEnvelope>(endpoints.usersMe),
-      httpClient.get<InterestsEnvelope>(endpoints.usersMeInterests),
-      httpClient.get<UserDashboardResponse>(endpoints.userDashboard),
-    ]);
-
-    if (profileResult.status === "fulfilled") {
-      const p = profileResult.value.data.data;
-      const name = [p.firstName, p.lastName].filter(Boolean).join(" ").trim();
-      setDisplayName(name || null);
+    // Dashboard is the source of truth. Interests are optional and must not
+    // surface a page-level auth error when they fail alone.
+    let dashboard: UserDashboardResponse;
+    try {
+      const dashboardRes = await httpClient.get<UserDashboardResponse>(
+        endpoints.userDashboard
+      );
+      dashboard = dashboardRes.data;
+    } catch (e) {
+      if (isUnauthorized(e)) {
+        clearStoredSession();
+        navigate("/login", { replace: true });
+        return;
+      }
+      throw e;
     }
 
     const labels: string[] = [];
-
-    if (interestsResult.status === "fulfilled") {
-      labels.push(
-        ...interestsResult.value.data.data.map((interest) => interestLabel(interest))
-      );
+    for (const request of dashboard.mentee?.learningRequests ?? []) {
+      labels.push(request.subcategory || request.category);
     }
 
-    if (dashboardResult.status === "fulfilled") {
-      const dashboard = dashboardResult.value.data;
-      for (const request of dashboard.mentee?.learningRequests ?? []) {
-        labels.push(request.subcategory || request.category);
+    const mentor = dashboard.mentor;
+    setHasMentorProfile(!!mentor);
+    setMentorOnboardingComplete(
+      (mentor?.onboardingStatus || "").toUpperCase() === "COMPLETED"
+    );
+    setTeachingLabels(
+      uniqueLabels(
+        (mentor?.skillSummaries ?? []).map((skill) => {
+          const parts = skill.split("·");
+          return (parts[1] ?? parts[0] ?? skill).trim();
+        })
+      )
+    );
+
+    try {
+      const interestsRes = await httpClient.get<InterestsEnvelope>(
+        endpoints.usersMeInterests
+      );
+      const interestRows = interestsRes.data?.data;
+      if (Array.isArray(interestRows)) {
+        labels.push(...interestRows.map((interest) => interestLabel(interest)));
       }
-      const mentor = dashboard.mentor;
-      setHasMentorProfile(!!mentor);
-      setMentorOnboardingComplete(
-        (mentor?.onboardingStatus || "").toUpperCase() === "COMPLETED"
-      );
-      setTeachingLabels(
-        uniqueLabels(
-          (mentor?.skillSummaries ?? []).map((skill) => {
-            const parts = skill.split("·");
-            return (parts[1] ?? parts[0] ?? skill).trim();
-          })
-        )
-      );
-    } else {
-      setHasMentorProfile(false);
-      setMentorOnboardingComplete(false);
-      setTeachingLabels([]);
+    } catch {
+      // Optional for the hub — ignore failures.
     }
 
     setLearningLabels(uniqueLabels(labels));
-
-    if (
-      interestsResult.status === "rejected" &&
-      dashboardResult.status === "rejected" &&
-      profileResult.status === "rejected"
-    ) {
-      throw (
-        interestsResult.reason ??
-        dashboardResult.reason ??
-        profileResult.reason
-      );
-    }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     if (!getStoredAccessToken()) {
@@ -163,176 +158,106 @@ export function PostLoginHubPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f6f7f2] font-[Manrope,sans-serif]">
-      {/* Top nav */}
-      <header className="sticky top-0 z-30 border-b border-black/8 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
+        <div className="px-4 py-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-[#101A5C]">Profile</h1>
+              <p className="text-sm text-slate-600">Learning & teaching</p>
+            </div>
             <button
               type="button"
               onClick={() => navigate("/")}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#101A5C] transition hover:bg-[#101A5C]/5"
-              aria-label="Back to home"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <Home className="h-4 w-4" aria-hidden />
+              Home
             </button>
-            <Link to="/" className="shrink-0">
-              <Logo className="h-7 w-auto" />
-            </Link>
           </div>
-          <Link
-            to="/dashboard"
-            className="text-sm font-semibold text-[#243B8F] transition hover:text-[#101A5C]"
-          >
-            Dashboard
-          </Link>
+
+          <div className="flex rounded-full bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => navigate("/dashboard?mode=learn")}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition-all hover:bg-white hover:text-[#243B8F] hover:shadow-sm"
+            >
+              <LayoutDashboard className="h-4 w-4" aria-hidden />
+              Learn dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/dashboard?mode=teach")}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition-all hover:bg-white hover:text-[#243B8F] hover:shadow-sm"
+            >
+              <LayoutDashboard className="h-4 w-4" aria-hidden />
+              Teach dashboard
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Brand banner */}
-      <section
-        className="relative overflow-hidden"
-        style={{ backgroundColor: BLUE }}
-      >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,1) 1px, transparent 1px)",
-            backgroundSize: "40px 40px",
-          }}
-        />
-        <div className="relative mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-12">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/80">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: LIME }}
-              />
-              Your mentimentor account
-            </p>
-            <h1 className="mb-2 text-3xl font-extrabold leading-tight text-white sm:text-4xl">
-              {displayName ? (
-                <>
-                  Hi,{" "}
-                  <span style={{ color: LIME }}>
-                    {displayName.split(" ")[0]}
-                  </span>
-                </>
-              ) : (
-                <>
-                  Your{" "}
-                  <span style={{ color: LIME }}>profile</span>
-                </>
-              )}
-            </h1>
-            <p className="max-w-lg text-base leading-relaxed text-white/70">
-              Manage what you want to learn and what you can teach — all in one place.
-            </p>
-          </motion.div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+      <div className="space-y-6 px-4 py-6">
         {loadError && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             {loadError}
           </div>
         )}
 
-        {/* Learning */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.05 }}
-          className="rounded-3xl border border-[#243B8F]/12 bg-white p-5 shadow-sm sm:p-6"
-        >
-          <div className="mb-4 flex items-center gap-2">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ backgroundColor: `${BLUE}14` }}
-            >
-              <GraduationCap className="h-5 w-5" style={{ color: BLUE }} />
-            </div>
-            <h2 className="text-lg font-bold text-[#101A5C]">Learning</h2>
-          </div>
-
+        <section className="rounded-2xl border border-[#243B8F]/15 bg-white p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">
+            <GraduationCap className="h-5 w-5 text-[#243B8F]" aria-hidden />
+            Learning
+          </h2>
           {loading ? (
-            <p className="text-sm text-[#626262]">Loading your learning interests…</p>
+            <p className="text-sm text-slate-500">Loading your learning interests…</p>
           ) : hasLearningData ? (
             <div className="flex flex-wrap gap-2">
               {learningLabels.map((subject) => (
                 <span
                   key={subject}
-                  className="rounded-full border border-[#243B8F]/15 bg-[#243B8F]/8 px-3 py-1.5 text-sm font-semibold text-[#243B8F]"
+                  className="rounded-full bg-[#243B8F]/10 px-3 py-1.5 text-sm font-medium text-[#243B8F]"
                 >
                   {subject}
                 </span>
               ))}
             </div>
           ) : showBecomeMentee ? (
-            <div className="rounded-2xl border border-dashed border-[#243B8F]/25 bg-[#f6f7f2] px-4 py-5">
-              <div className="mb-2 flex items-center gap-2 text-[#101A5C]">
-                <BookOpen className="h-5 w-5 shrink-0 text-[#243B8F]" aria-hidden />
-                <p className="font-bold">Become a mentee</p>
-              </div>
-              <p className="mb-4 text-sm leading-relaxed text-[#626262]">
+            <div className="rounded-xl border border-dashed border-[#243B8F]/25 bg-[#243B8F]/5 px-4 py-5">
+              <p className="mb-1 font-semibold text-[#101A5C]">Become a mentee</p>
+              <p className="mb-4 text-sm text-slate-600">
                 You haven&apos;t added learning interests or class preferences yet.
                 Set up a mentee profile when you&apos;re ready to find mentors.
               </p>
               <button
                 type="button"
                 disabled
-                className="inline-flex cursor-not-allowed items-center gap-2 rounded-full bg-[#101A5C]/45 px-5 py-2.5 text-sm font-bold text-white"
+                className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-[#243B8F]/50 px-4 py-2.5 text-sm font-semibold text-white"
                 title="Mentee setup flow coming soon"
               >
                 Become a mentee
                 <Sparkles className="h-4 w-4" aria-hidden />
               </button>
-              <p className="mt-2 text-xs font-medium text-[#626262]">
-                Setup flow coming soon
-              </p>
+              <p className="mt-2 text-xs text-slate-500">Setup flow coming soon</p>
             </div>
           ) : null}
-        </motion.section>
+        </section>
 
-        {/* Teaching */}
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.1 }}
-          className="rounded-3xl border border-[#243B8F]/12 bg-white p-5 shadow-sm sm:p-6"
-        >
-          <div className="mb-4 flex items-center gap-2">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ backgroundColor: `${LIME}55` }}
-            >
-              <Sparkles className="h-5 w-5" style={{ color: DARK }} />
-            </div>
-            <h2 className="text-lg font-bold text-[#101A5C]">Teaching</h2>
-          </div>
-
+        <section className="rounded-2xl border border-[#243B8F]/15 bg-white p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">
+            <Sparkles className="h-5 w-5 text-[#243B8F]" aria-hidden />
+            Teaching
+          </h2>
           {loading ? (
-            <p className="text-sm text-[#626262]">Loading your teaching subjects…</p>
+            <p className="text-sm text-slate-500">Loading your teaching subjects…</p>
           ) : showBecomeMentor ? (
-            <div className="rounded-2xl border border-dashed border-[#243B8F]/25 bg-[#f6f7f2] px-4 py-5">
-              <div className="mb-2 flex items-center gap-2 text-[#101A5C]">
-                <Sparkles className="h-5 w-5 shrink-0 text-[#243B8F]" aria-hidden />
-                <p className="font-bold">Become a mentor</p>
-              </div>
-              <p className="mb-4 text-sm leading-relaxed text-[#626262]">
-                {teachingEmptyCopy}
-              </p>
+            <div className="rounded-xl border border-dashed border-[#243B8F]/25 bg-[#243B8F]/5 px-4 py-5">
+              <p className="mb-1 font-semibold text-[#101A5C]">Become a mentor</p>
+              <p className="mb-4 text-sm text-slate-600">{teachingEmptyCopy}</p>
               <button
                 type="button"
                 onClick={() => navigate("/profiles/mentor")}
-                className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-[#101A5C] transition hover:brightness-95"
-                style={{ backgroundColor: LIME }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#101A5C]"
               >
                 Become a mentor
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -341,17 +266,18 @@ export function PostLoginHubPage() {
           ) : (
             <div className="space-y-4">
               {mentorNeedsFinish ? (
-                <div className="rounded-2xl border border-[#DFFF2F]/40 bg-[#101A5C] px-4 py-4 text-white">
-                  <p className="mb-1 font-bold">Finish your mentor profile</p>
-                  <p className="mb-3 text-sm text-white/70">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4">
+                  <p className="mb-1 font-semibold text-amber-900">
+                    Finish your mentor profile
+                  </p>
+                  <p className="mb-3 text-sm text-amber-900/80">
                     You have saved progress. Complete pending assessments or verification
                     before teaching.
                   </p>
                   <button
                     type="button"
                     onClick={() => navigate("/profiles/mentor?edit=continue")}
-                    className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold text-[#101A5C] transition hover:brightness-95"
-                    style={{ backgroundColor: LIME }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#243B8F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#101A5C]"
                   >
                     Finish profile
                     <ArrowRight className="h-4 w-4" aria-hidden />
@@ -364,21 +290,21 @@ export function PostLoginHubPage() {
                   {teachingLabels.map((subject) => (
                     <span
                       key={subject}
-                      className="rounded-full border border-[#243B8F]/15 bg-[#243B8F]/8 px-3 py-1.5 text-sm font-semibold text-[#243B8F]"
+                      className="rounded-full bg-[#243B8F]/10 px-3 py-1.5 text-sm font-medium text-[#243B8F]"
                     >
                       {subject}
                     </span>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-[#626262]">{teachingEmptyCopy}</p>
+                <p className="text-sm text-slate-600">{teachingEmptyCopy}</p>
               )}
 
               <div className="grid gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => navigate("/profiles/mentor?edit=subjects")}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#243B8F]/20 bg-white px-4 py-2.5 text-sm font-bold text-[#101A5C] transition hover:border-[#243B8F]/40 hover:bg-[#243B8F]/5"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-[#243B8F]/40"
                 >
                   <Pencil className="h-4 w-4 text-[#243B8F]" aria-hidden />
                   Add subjects
@@ -386,7 +312,7 @@ export function PostLoginHubPage() {
                 <button
                   type="button"
                   onClick={() => navigate("/profiles/mentor?edit=resume")}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[#243B8F]/20 bg-white px-4 py-2.5 text-sm font-bold text-[#101A5C] transition hover:border-[#243B8F]/40 hover:bg-[#243B8F]/5"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:border-[#243B8F]/40"
                 >
                   <Upload className="h-4 w-4 text-[#243B8F]" aria-hidden />
                   Re-upload resume
@@ -396,19 +322,37 @@ export function PostLoginHubPage() {
               <button
                 type="button"
                 onClick={() => navigate("/profiles/mentor")}
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#243B8F] transition hover:text-[#101A5C]"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-[#243B8F] hover:text-[#101A5C]"
               >
                 Open mentor profile
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             </div>
           )}
-        </motion.section>
+        </section>
 
-        <p className="pb-4 text-center text-xs text-[#626262]">
-          © 2026 mentimentor · Made in India
-        </p>
+        <section className="rounded-2xl border border-[#243B8F]/15 bg-white p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">
+            <Settings className="h-5 w-5 text-[#243B8F]" aria-hidden />
+            Account
+          </h2>
+          <Link
+            to="/account/details"
+            className="mb-4 flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium text-[#101A5C] transition hover:border-[#243B8F]/30 hover:bg-slate-50"
+          >
+            Name &amp; account details
+            <ArrowRight className="h-4 w-4 text-[#243B8F]" aria-hidden />
+          </Link>
+          <div className="border-t border-slate-100 pt-4">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+              Danger zone
+            </p>
+            <DeleteAccountSection variant="quiet" />
+          </div>
+        </section>
       </div>
+
+      <AppBottomNav active="profile" />
     </div>
   );
 }
