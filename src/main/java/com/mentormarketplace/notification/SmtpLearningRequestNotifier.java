@@ -66,10 +66,26 @@ public class SmtpLearningRequestNotifier implements LearningRequestNotifier {
             );
         } catch (Exception ex) {
             // Never fail the learning request because email delivery failed.
+            String hint = "";
+            Throwable cause = ex;
+            while (cause != null) {
+                String msg = cause.getMessage() == null ? "" : cause.getMessage();
+                if (msg.contains("Application-specific password")
+                        || msg.contains("InvalidSecondFactor")
+                        || cause instanceof jakarta.mail.AuthenticationFailedException) {
+                    hint = " Gmail requires a 16-character App Password (not your normal "
+                            + "login password). Enable 2-Step Verification, then create one at "
+                            + "https://myaccount.google.com/apppasswords and set MAIL_PASSWORD "
+                            + "to that value (no spaces). Restart the backend after updating .env.";
+                    break;
+                }
+                cause = cause.getCause();
+            }
             log.error(
-                    "Failed to send MENTIMENTOR learning-request email to {}: {}",
+                    "Failed to send MENTIMENTOR learning-request email to {}: {}.{}",
                     recipients,
                     ex.getMessage(),
+                    hint,
                     ex
             );
         }
