@@ -9,7 +9,6 @@ import com.mentormarketplace.request.dto.LearningRequestResponse;
 import com.mentormarketplace.request.model.LearningRequest;
 import com.mentormarketplace.request.repository.LearningRequestRepository;
 import com.mentormarketplace.request.service.LearningRequestService;
-import com.mentormarketplace.notification.LearningRequestNotifier;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.time.Duration;
@@ -31,18 +30,15 @@ public class LearningRequestServiceImpl implements LearningRequestService {
     private final UserRepository userRepository;
     private final MentorRepository mentorRepository;
     private final LearningRequestRepository learningRequestRepository;
-    private final LearningRequestNotifier learningRequestNotifier;
 
     public LearningRequestServiceImpl(
             UserRepository userRepository,
             MentorRepository mentorRepository,
-            LearningRequestRepository learningRequestRepository,
-            LearningRequestNotifier learningRequestNotifier
+            LearningRequestRepository learningRequestRepository
     ) {
         this.userRepository = userRepository;
         this.mentorRepository = mentorRepository;
         this.learningRequestRepository = learningRequestRepository;
-        this.learningRequestNotifier = learningRequestNotifier;
     }
 
     @Override
@@ -66,7 +62,6 @@ public class LearningRequestServiceImpl implements LearningRequestService {
         row.setOfflineVenueType(request.offlineVenueType());
         row.setStatus(STATUS_PENDING);
         LearningRequest saved = learningRequestRepository.save(row);
-        learningRequestNotifier.notifyNewLearningRequest(user, saved);
         return toResponse(saved, "Matched by subject, location preference, availability and capability rating");
     }
 
