@@ -42,12 +42,19 @@ public class SmtpLearningRequestNotifier implements LearningRequestNotifier {
         String body = buildBody(personName, userEmail, mentee, request);
 
         if (!mailProperties.isSmtpConfigured()) {
-            log.info(
-                    "Mail SMTP not configured — would notify {} with subject '{}':\n{}",
+            log.warn(
+                    "NOT sending email — SMTP incomplete. enabled={} host='{}' username='{}' "
+                            + "from='{}' passwordSet={} recipients={}. Set MAIL_PASSWORD to a Gmail "
+                            + "App Password in .env and restart. Subject would have been '{}'.",
+                    mailProperties.enabled(),
+                    mailProperties.host(),
+                    mailProperties.username(),
+                    mailProperties.from(),
+                    !mailProperties.password().isBlank(),
                     recipients,
-                    subject,
-                    body
+                    subject
             );
+            log.info("Skipped learning-request email body:\n{}", body);
             return;
         }
 
