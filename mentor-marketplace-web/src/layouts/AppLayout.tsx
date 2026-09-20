@@ -1,12 +1,15 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { User } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { SessionExpiryWatcher } from "@/components/SessionExpiryWatcher";
 import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
+import { isAccessTokenExpired } from "@/lib/sessionExpiry";
 
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const signedIn = !!getStoredAccessToken();
+  const token = getStoredAccessToken();
+  const signedIn = !!token && !isAccessTokenExpired(token);
   const isSimpleLayoutRoute =
     location.pathname === "/" ||
     location.pathname === "/login" ||
@@ -36,6 +39,7 @@ export function AppLayout() {
   if (isSimpleLayoutRoute) {
     return (
       <div className="min-h-screen bg-white">
+        <SessionExpiryWatcher />
         <Outlet />
       </div>
     );
@@ -48,6 +52,7 @@ export function AppLayout() {
 
   return (
     <div className="page-shell">
+      <SessionExpiryWatcher />
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/80 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-4">
           <Link

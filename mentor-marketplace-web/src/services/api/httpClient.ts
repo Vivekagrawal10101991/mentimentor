@@ -1,6 +1,14 @@
-import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+} from "axios";
 import { apiBaseUrl } from "@/config/env";
 import { getStoredAccessToken } from "@/lib/sessionUser";
+import {
+  isAccessTokenExpired,
+  redirectToSignInForExpiredSession,
+} from "@/lib/sessionExpiry";
 
 function createHttpClient(): AxiosInstance {
   const client = axios.create({
@@ -11,6 +19,16 @@ function createHttpClient(): AxiosInstance {
   client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     const token = getStoredAccessToken();
     if (token) {
+      if (isAccessTokenExpired(token)) {
+        redirectToSignInForExpiredSession();
+        return Promise.reject(
+          new AxiosError(
+            "Session expired",
+            "ERR_SESSION_EXPIRED",
+            config
+          )
+        );
+      }
       config.headers.set("Authorization", `Bearer ${token}`);
     }
 
@@ -37,7 +55,14 @@ function createHttpClient(): AxiosInstance {
 
   client.interceptors.response.use(
     (response) => response,
-    (error) => Promise.reject(error)
+    (error: AxiosError) => {
+      const status = error.response?.status;
+      // Only treat 401 as session expiry when we actually sent a token.
+      if (status === 401 && getStoredAccessToken()) {
+        redirectToSignInForExpiredSession();
+      }
+      return Promise.reject(error);
+    }
   );
 
   return client;

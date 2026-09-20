@@ -1,0 +1,79 @@
+import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
+import { setPostAuthReturn } from "@/lib/postAuthRedirect";
+
+/**
+ * Decode JWT `exp` (seconds since epoch) without verifying signature.
+ * Signature verification is the API's job; this is only for client UX.
+ */
+export function getAccessTokenExpirySeconds(token: string): number | null {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(
+      normalized.length + ((4 - (normalized.length % 4)) % 4),
+      "="
+    );
+    const json = JSON.parse(atob(padded)) as { exp?: unknown };
+    return typeof json.exp === "number" ? json.exp : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when a stored access token is missing, malformed, or past `exp`. */
+export function isAccessTokenExpired(token?: string | null): boolean {
+  const value = token === undefined ? getStoredAccessToken() : token;
+  if (!value) return true;
+  const exp = getAccessTokenExpirySeconds(value);
+  if (exp == null) return false; // can't parse — let the API decide
+  // 15s clock skew buffer
+  return Date.now() >= (exp - 15) * 1000;
+}
+
+function isAuthRoute(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/signup" ||
+    pathname === "/admin/login" ||
+    pathname.startsWith("/login?") ||
+    pathname.startsWith("/signup?")
+  );
+}
+
+let redirectInFlight = false;
+
+/**
+ * Clear the session and send the user to sign-in, preserving the current page.
+ * Safe to call from axios interceptors (no React router required).
+ */
+export function redirectToSignInForExpiredSession(options?: {
+  /** Override return path; defaults to current location. */
+  returnTo?: string;
+}): void {
+  if (typeof window === "undefined") return;
+
+  const pathname = window.location.pathname;
+  const search = window.location.search;
+  if (isAuthRoute(pathname)) {
+    clearStoredSession();
+    return;
+  }
+
+  if (redirectInFlight) return;
+  redirectInFlight = true;
+
+  const returnTo = options?.returnTo ?? (`${pathname}${search}` || "/");
+  clearStoredSession();
+  setPostAuthReturn(returnTo);
+  window.location.assign(`/login?next=${encodeURIComponent(returnTo)}`);
+}
+
+/** If the stored token is already expired, redirect to sign-in. */
+export function redirectIfSessionExpired(): boolean {
+  const token = getStoredAccessToken();
+  if (!token) return false;
+  if (!isAccessTokenExpired(token)) return false;
+  redirectToSignInForExpiredSession();
+  return true;
+}
