@@ -28,11 +28,17 @@ public record MentorOnboardingStatusResponse(
         Integer yearOfCompletion,
         Integer teachingExperienceYears,
         Integer professionalExperienceYears,
+        String experienceDetails,
         List<String> expertiseCategories,
         List<String> expertiseSubcategories,
         List<String> rateBreakdown,
         boolean knowledgeAssessmentComplete,
         boolean pedagogyAssessmentComplete,
-        boolean identityVerificationComplete
+        boolean identityVerificationComplete,
+        boolean hasIntroVideo,
+        boolean hasResume,
+        int workItemCount,
+        boolean nonAcademicTrack,
+        boolean evidenceComplete
 ) {
 }

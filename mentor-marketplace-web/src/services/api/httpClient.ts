@@ -22,7 +22,10 @@ function createHttpClient(): AxiosInstance {
     // Content-Type: application/json can break CORS preflight so the browser
     // omits Authorization — which surfaces as "Authentication required".
     if (hasBody && (method === "post" || method === "put" || method === "patch")) {
-      if (!config.headers.get("Content-Type")) {
+      // Let the browser set multipart boundary for FormData uploads.
+      if (config.data instanceof FormData) {
+        config.headers.delete("Content-Type");
+      } else if (!config.headers.get("Content-Type")) {
         config.headers.set("Content-Type", "application/json");
       }
     } else {

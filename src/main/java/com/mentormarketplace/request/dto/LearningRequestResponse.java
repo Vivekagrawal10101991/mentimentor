@@ -1,6 +1,7 @@
 package com.mentormarketplace.request.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record LearningRequestResponse(
@@ -16,6 +17,12 @@ public record LearningRequestResponse(
         String status,
         String matchingNote,
         Instant confirmationExpiresAt,
-        Long confirmationRemainingSeconds
+        Long confirmationRemainingSeconds,
+        String requestTrack,
+        List<String> goals,
+        String currentLevel,
+        List<String> learningPreferences,
+        List<String> additionalSkills,
+        String otherDescription
 ) {
 }

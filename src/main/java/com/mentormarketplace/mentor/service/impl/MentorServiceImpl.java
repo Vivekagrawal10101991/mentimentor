@@ -2,6 +2,7 @@ package com.mentormarketplace.mentor.service.impl;
 
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
+import com.mentormarketplace.mentor.MentorTrack;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityRequest;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityResponse;
 import com.mentormarketplace.mentor.availability.model.MentorAvailabilitySnapshot;
@@ -275,6 +276,10 @@ public class MentorServiceImpl implements MentorService {
                 .collect(Collectors.toMap(MentorAvailabilityRedisRepository.LiveAvailability::mentorId, item -> item));
 
         List<Mentor> candidates = mentorRepository.findByExpertiseCategoryAndSubcategory(category, subcategory);
+        if (candidates.isEmpty()) {
+            // Soft fallback: same category, any subcategory (useful for non-academic Other / new skills)
+            candidates = mentorRepository.findByExpertiseCategory(category);
+        }
 
         List<MentorSearchItem> scored = new ArrayList<>(candidates.size());
 
@@ -400,24 +405,38 @@ public class MentorServiceImpl implements MentorService {
                 mentor.getKnowledgeRating(),
                 mentor.getPedagogyRating(),
                 buildWhyThisMentor(mentor),
-                mentor.getTeachingMode()
+                mentor.getTeachingMode(),
+                MentorTrack.isNonAcademicOnly(mentor),
+                MentorTrack.isNonAcademicOnly(mentor) && MentorTrack.isShowcasePubliclyVisible(mentor)
         );
         return new MentorDetailEnvelope(detail);
     }
 
     private static String buildWhyThisMentor(Mentor mentor) {
         List<String> parts = new ArrayList<>();
-        if (mentor.getKnowledgeRating() != null) {
-            parts.add("Domain knowledge assessed at " + mentor.getKnowledgeRating() + "/5");
-        }
-        if (mentor.getPedagogyRating() != null) {
-            parts.add("Pedagogy assessed at " + mentor.getPedagogyRating() + "/5");
-        }
-        if (mentor.getHighestQualification() != null && !mentor.getHighestQualification().isBlank()) {
-            parts.add("Qualified: " + mentor.getHighestQualification());
-        }
-        if (mentor.getTeachingExperienceYears() != null && mentor.getTeachingExperienceYears() > 0) {
-            parts.add(mentor.getTeachingExperienceYears() + "+ years teaching experience");
+        if (MentorTrack.isNonAcademicOnly(mentor)) {
+            if (mentor.getIntroVideoStorageKey() != null && !mentor.getIntroVideoStorageKey().isBlank()) {
+                parts.add("Shared an introduction video");
+            }
+            if (mentor.getExperienceDetails() != null && !mentor.getExperienceDetails().isBlank()) {
+                parts.add("Shared hands-on experience details");
+            }
+            if (mentor.getProfessionalExperienceYears() != null && mentor.getProfessionalExperienceYears() > 0) {
+                parts.add(mentor.getProfessionalExperienceYears() + "+ years of experience");
+            }
+        } else {
+            if (mentor.getKnowledgeRating() != null) {
+                parts.add("Domain knowledge assessed at " + mentor.getKnowledgeRating() + "/5");
+            }
+            if (mentor.getPedagogyRating() != null) {
+                parts.add("Pedagogy assessed at " + mentor.getPedagogyRating() + "/5");
+            }
+            if (mentor.getHighestQualification() != null && !mentor.getHighestQualification().isBlank()) {
+                parts.add("Qualified: " + mentor.getHighestQualification());
+            }
+            if (mentor.getTeachingExperienceYears() != null && mentor.getTeachingExperienceYears() > 0) {
+                parts.add(mentor.getTeachingExperienceYears() + "+ years teaching experience");
+            }
         }
         if ("VERIFIED".equalsIgnoreCase(mentor.getVerificationStatus())
                 || "UNDER_REVIEW".equalsIgnoreCase(mentor.getVerificationStatus())) {

@@ -12,6 +12,7 @@ import { OnboardingPage } from "@/pages/OnboardingPage";
 import { ParentVerificationPage } from "@/pages/ParentVerificationPage";
 import { MenteeProfilePage } from "@/pages/MenteeProfilePage";
 import { MentorOnboardingPage } from "@/pages/MentorOnboardingPage";
+import { MentorShowcasePage } from "@/pages/MentorShowcasePage";
 import { PaymentPage } from "@/pages/PaymentPage";
 import { PostLoginHubPage } from "@/pages/PostLoginHubPage";
 import { DashboardPage } from "@/pages/DashboardPage";
@@ -59,6 +60,7 @@ export const router = createBrowserRouter([
       { path: "search", element: <SearchPage /> },
       { path: "search/offline", element: <MapSearchPage /> },
       { path: "mentors/:mentorId/book", element: <BookingPage /> },
+      { path: "mentors/:mentorId/showcase", element: <MentorShowcasePage /> },
       {
         path: "mentors/:mentorId/session-request",
         element: <SessionRequestPage />,

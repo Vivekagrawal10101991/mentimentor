@@ -1,12 +1,14 @@
 package com.mentormarketplace.mentor.service.impl;
 
 import com.mentormarketplace.common.exception.BadRequestException;
+import com.mentormarketplace.mentor.MentorTrack;
 import com.mentormarketplace.mentor.dto.onboarding.MentorOnboardingSaveRequest;
 import com.mentormarketplace.mentor.dto.onboarding.MentorOnboardingStatusResponse;
 import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.mentor.model.MentorExpertise;
 import com.mentormarketplace.mentor.model.MentorTestStatus;
 import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.mentor.repository.MentorWorkItemRepository;
 import com.mentormarketplace.mentor.service.MentorOnboardingService;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
@@ -23,10 +25,16 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
 
     private final MentorRepository mentorRepository;
     private final UserRepository userRepository;
+    private final MentorWorkItemRepository workItemRepository;
 
-    public MentorOnboardingServiceImpl(MentorRepository mentorRepository, UserRepository userRepository) {
+    public MentorOnboardingServiceImpl(
+            MentorRepository mentorRepository,
+            UserRepository userRepository,
+            MentorWorkItemRepository workItemRepository
+    ) {
         this.mentorRepository = mentorRepository;
         this.userRepository = userRepository;
+        this.workItemRepository = workItemRepository;
     }
 
     @Override
@@ -128,22 +136,26 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         if (request.ageGroupsTaught() != null) {
             mentor.setAgeGroupsTaught(request.ageGroupsTaught());
         }
-        if (request.experienceDetails() != null && !request.experienceDetails().isBlank()) {
-            mentor.setExperienceDetails(request.experienceDetails());
+        if (request.experienceDetails() != null) {
+            mentor.setExperienceDetails(request.experienceDetails().isBlank() ? null : request.experienceDetails().trim());
         }
 
-        if (request.knowledgeScore() != null) {
-            mentor.setKnowledgeScore(request.knowledgeScore());
-            mentor.setTestStatus(MentorTestStatus.COMPLETED);
-        }
-        if (request.knowledgeRating() != null) {
-            mentor.setKnowledgeRating(scale2(request.knowledgeRating()));
-        }
-        if (request.pedagogyScore() != null) {
-            mentor.setPedagogyScore(request.pedagogyScore());
-        }
-        if (request.pedagogyRating() != null) {
-            mentor.setPedagogyRating(scale2(request.pedagogyRating()));
+        // Academic-only assessment scores — ignore silently for non-academic mentors.
+        boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
+        if (!nonAcademic) {
+            if (request.knowledgeScore() != null) {
+                mentor.setKnowledgeScore(request.knowledgeScore());
+                mentor.setTestStatus(MentorTestStatus.COMPLETED);
+            }
+            if (request.knowledgeRating() != null) {
+                mentor.setKnowledgeRating(scale2(request.knowledgeRating()));
+            }
+            if (request.pedagogyScore() != null) {
+                mentor.setPedagogyScore(request.pedagogyScore());
+            }
+            if (request.pedagogyRating() != null) {
+                mentor.setPedagogyRating(scale2(request.pedagogyRating()));
+            }
         }
 
         if (request.panNumber() != null && !request.panNumber().isBlank()) {
@@ -166,12 +178,19 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
 
         if (request.step() != null) {
             mentor.setOnboardingStep(Math.max(mentor.getOnboardingStep(), request.step()));
-            mentor.setOnboardingStatus("IN_PROGRESS");
+            if (!"COMPLETED".equalsIgnoreCase(mentor.getOnboardingStatus())) {
+                mentor.setOnboardingStatus("IN_PROGRESS");
+            }
         }
 
         boolean complete = Boolean.TRUE.equals(request.completeOnboarding());
         if (complete) {
-            finalizeOnboarding(mentor);
+            if ("COMPLETED".equalsIgnoreCase(mentor.getOnboardingStatus())
+                    && "UNDER_REVIEW".equalsIgnoreCase(mentor.getVerificationStatus())) {
+                // Idempotent resubmit — return current status without re-finalizing.
+            } else {
+                finalizeOnboarding(mentor);
+            }
         } else {
             mentor.setProfileCompletenessPercent(computeCompleteness(mentor));
         }
@@ -189,7 +208,14 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
             throw new BadRequestException("Complete identity verification before finishing");
         }
 
-        // Knowledge, pedagogy, and interview may be deferred — profile stays IN_PROGRESS until done.
+        boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
+
+        if (nonAcademic) {
+            finalizeNonAcademic(mentor);
+            return;
+        }
+
+        // Academic: knowledge/pedagogy may be deferred — profile stays IN_PROGRESS until done.
         boolean assessmentsComplete =
                 mentor.getKnowledgeRating() != null && mentor.getPedagogyRating() != null;
 
@@ -220,6 +246,39 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
             if (mentor.getTestStatus() == null || mentor.getTestStatus() == MentorTestStatus.NONE) {
                 mentor.setTestStatus(MentorTestStatus.PENDING);
             }
+        }
+    }
+
+    private void finalizeNonAcademic(Mentor mentor) {
+        boolean hasIntro = mentor.getIntroVideoStorageKey() != null
+                && !mentor.getIntroVideoStorageKey().isBlank();
+        if (!hasIntro) {
+            throw new BadRequestException("Upload an introduction video before submitting for verification");
+        }
+        long workCount = workItemRepository.countByMentorId(mentor.getId());
+        if (workCount < 1) {
+            throw new BadRequestException("Add at least one work sample before submitting for verification");
+        }
+
+        BigDecimal recommended = computeNonAcademicRecommendedRate(mentor);
+        mentor.setRecommendedHourlyRate(recommended);
+        mentor.setHourlyRate(recommended);
+        mentor.setRating(computeNonAcademicRating(mentor));
+        mentor.setVerificationStatus("UNDER_REVIEW");
+        mentor.setOnboardingStatus("COMPLETED");
+        mentor.setTestStatus(MentorTestStatus.NONE);
+        mentor.setOnboardingStep(4);
+        mentor.setProfileCompletenessPercent(100);
+
+        if (mentor.getBio() == null || mentor.getBio().contains("being built")) {
+            String domain = mentor.getExpertise().isEmpty()
+                    ? "skills"
+                    : mentor.getExpertise().getFirst().getCategory();
+            mentor.setBio("Skill mentor for " + domain
+                    + ". Profile reviewed from introduction video and work samples.");
+        }
+        if (mentor.getHeadline() == null || mentor.getHeadline().isBlank()) {
+            mentor.setHeadline("Skill mentor · under review");
         }
     }
 
@@ -264,6 +323,20 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         return BigDecimal.valueOf(Math.round(rate / 10.0) * 10L).setScale(2, RoundingMode.HALF_UP);
     }
 
+    static BigDecimal computeNonAcademicRecommendedRate(Mentor mentor) {
+        double base = 400;
+        int proYears = mentor.getProfessionalExperienceYears() == null ? 0 : mentor.getProfessionalExperienceYears();
+        int teachYears = mentor.getTeachingExperienceYears() == null ? 0 : mentor.getTeachingExperienceYears();
+        double rate = base
+                + Math.min(proYears, 15) * 20
+                + Math.min(teachYears, 15) * 12
+                + 40; // verification submitted
+        if (mentor.getResumeStorageKey() != null && !mentor.getResumeStorageKey().isBlank()) {
+            rate += 20;
+        }
+        return BigDecimal.valueOf(Math.round(rate / 10.0) * 10L).setScale(2, RoundingMode.HALF_UP);
+    }
+
     private static double qualificationBonus(String qualification) {
         if (qualification == null || qualification.isBlank()) {
             return 0;
@@ -281,7 +354,7 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         return 20;
     }
 
-    static BigDecimal computeMentimentorRating(Mentor mentor) {
+    BigDecimal computeMentimentorRating(Mentor mentor) {
         double knowledge = mentor.getKnowledgeRating() == null ? 0 : mentor.getKnowledgeRating().doubleValue();
         double pedagogy = mentor.getPedagogyRating() == null ? 0 : mentor.getPedagogyRating().doubleValue();
         double experience = Math.min(
@@ -294,18 +367,45 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         return BigDecimal.valueOf(rating).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static int computeCompleteness(Mentor mentor) {
+    static BigDecimal computeNonAcademicRating(Mentor mentor) {
+        double experience = Math.min(
+                5.0,
+                ((mentor.getProfessionalExperienceYears() == null ? 0 : mentor.getProfessionalExperienceYears()) * 0.2)
+                        + ((mentor.getTeachingExperienceYears() == null ? 0 : mentor.getTeachingExperienceYears()) * 0.15)
+                        + 2.5
+        );
+        return BigDecimal.valueOf(experience).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private int computeCompleteness(Mentor mentor) {
+        boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
         int score = 0;
         if (mentor.getCity() != null && !mentor.getCity().isBlank()) score += 10;
         if (mentor.getTeachingMode() != null) score += 10;
         if (mentor.getExpertise() != null && !mentor.getExpertise().isEmpty()) score += 15;
-        if (mentor.getHighestQualification() != null) score += 10;
-        if (mentor.getCollege() != null) score += 5;
-        if (mentor.getTeachingExperienceYears() != null) score += 10;
-        if (mentor.getKnowledgeRating() != null) score += 15;
-        if (mentor.getPedagogyRating() != null) score += 15;
         if (mentor.getPanLast4() != null) score += 5;
         if (mentor.getAadhaarLast4() != null) score += 5;
+
+        if (nonAcademic) {
+            if (mentor.getIntroVideoStorageKey() != null && !mentor.getIntroVideoStorageKey().isBlank()) {
+                score += 25;
+            }
+            if (mentor.getId() != null && workItemRepository.countByMentorId(mentor.getId()) > 0) {
+                score += 20;
+            }
+            if (mentor.getResumeStorageKey() != null && !mentor.getResumeStorageKey().isBlank()) {
+                score += 5;
+            }
+            if (mentor.getExperienceDetails() != null && !mentor.getExperienceDetails().isBlank()) {
+                score += 5;
+            }
+        } else {
+            if (mentor.getHighestQualification() != null) score += 10;
+            if (mentor.getCollege() != null) score += 5;
+            if (mentor.getTeachingExperienceYears() != null) score += 10;
+            if (mentor.getKnowledgeRating() != null) score += 15;
+            if (mentor.getPedagogyRating() != null) score += 15;
+        }
         return Math.min(100, score);
     }
 
@@ -348,10 +448,16 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 null,
                 null,
                 null,
+                null,
                 List.of(),
                 List.of(),
                 List.of(),
                 false,
+                false,
+                false,
+                false,
+                false,
+                0,
                 false,
                 false
         );
@@ -365,20 +471,38 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 ? List.of()
                 : mentor.getExpertise().stream().map(MentorExpertise::getSubcategory).toList();
 
+        boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
+        boolean hasIntro = mentor.getIntroVideoStorageKey() != null
+                && !mentor.getIntroVideoStorageKey().isBlank();
+        boolean hasResume = mentor.getResumeStorageKey() != null
+                && !mentor.getResumeStorageKey().isBlank();
+        int workCount = mentor.getId() == null ? 0 : (int) workItemRepository.countByMentorId(mentor.getId());
+        boolean evidenceComplete = hasIntro && workCount > 0;
+
         BigDecimal rating = mentor.getRating() == null || mentor.getRating().compareTo(BigDecimal.ZERO) == 0
-                ? (mentor.getKnowledgeRating() != null && mentor.getPedagogyRating() != null
-                        ? computeMentimentorRating(mentor)
-                        : null)
+                ? (nonAcademic
+                        ? (evidenceComplete ? computeNonAcademicRating(mentor) : null)
+                        : (mentor.getKnowledgeRating() != null && mentor.getPedagogyRating() != null
+                                ? computeMentimentorRating(mentor)
+                                : null))
                 : mentor.getRating();
 
-        List<String> breakdown = List.of(
-                "Qualification",
-                "Experience",
-                "Knowledge Assessment",
-                "Pedagogy Assessment",
-                "Verification",
-                "Student Feedback (as you teach)"
-        );
+        List<String> breakdown = nonAcademic
+                ? List.of(
+                        "Introduction video",
+                        "Work samples",
+                        "Optional resume",
+                        "Verification",
+                        "Student Feedback (as you teach)"
+                )
+                : List.of(
+                        "Qualification",
+                        "Experience",
+                        "Knowledge Assessment",
+                        "Pedagogy Assessment",
+                        "Verification",
+                        "Student Feedback (as you teach)"
+                );
 
         User user = mentor.getUser();
         return new MentorOnboardingStatusResponse(
@@ -407,12 +531,18 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 mentor.getYearOfCompletion(),
                 mentor.getTeachingExperienceYears(),
                 mentor.getProfessionalExperienceYears(),
+                mentor.getExperienceDetails(),
                 cats,
                 subs,
                 breakdown,
-                mentor.getKnowledgeRating() != null,
-                mentor.getPedagogyRating() != null,
-                mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null
+                !nonAcademic && mentor.getKnowledgeRating() != null,
+                !nonAcademic && mentor.getPedagogyRating() != null,
+                mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null,
+                hasIntro,
+                hasResume,
+                workCount,
+                nonAcademic,
+                evidenceComplete
         );
     }
 }

@@ -11,6 +11,9 @@ target/
 !**/.env.example
 application-local.yml
 
+# Local mentor media uploads (MVP filesystem storage)
+data/mentor-media/
+
 # TLS / keys (never commit)
 *.pem
 *.key

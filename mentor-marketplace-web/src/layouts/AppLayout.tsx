@@ -25,6 +25,7 @@ export function AppLayout() {
     location.pathname === "/search/offline" ||
     (location.pathname.startsWith("/mentors/") &&
       (location.pathname.endsWith("/book") ||
+        location.pathname.endsWith("/showcase") ||
         location.pathname.endsWith("/session-request"))) ||
     location.pathname === "/dashboard" ||
     location.pathname === "/study-partner" ||

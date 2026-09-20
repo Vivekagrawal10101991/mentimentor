@@ -137,16 +137,26 @@ export function AuthPage({
     return /^[a-z0-9_]{3,64}$/.test(u) && adminPassword.length >= 8;
   }, [adminUsername, adminPassword]);
 
+  const nextPath = safeInternalPath(searchParams.get("next"));
+  const becomingMentor =
+    !!nextPath &&
+    (nextPath.startsWith("/profiles/mentor") ||
+      nextPath.startsWith("/mentor-onboarding"));
+
   const title = isAdminPortal
     ? "Admin sign-in"
-    : variant === "signup"
-      ? "Create your account"
-      : "Welcome back";
+    : becomingMentor
+      ? "Sign in to become a mentor"
+      : variant === "signup"
+        ? "Create your account"
+        : "Welcome back";
   const subtitle = isAdminPortal
     ? "Sign in with your portal username and password."
-    : variant === "signup"
-      ? "Join mentimentor to learn 1:1 or start mentoring."
-      : "Sign in to continue matching with verified mentors.";
+    : becomingMentor
+      ? "You need an account first. Sign in, then we’ll take you to mentor onboarding."
+      : variant === "signup"
+        ? "Join mentimentor to learn 1:1 or start mentoring."
+        : "Sign in to continue matching with verified mentors.";
 
   const brandPanel = (
     <aside
@@ -179,7 +189,9 @@ export function AuthPage({
           — not a generic tutor list.
         </h2>
         <p className="text-lg leading-relaxed text-white/70">
-          Sign in to find mentors matched to your goals, level, and preferences.
+          {becomingMentor
+            ? "Sign in first — then set up your mentor profile and start helping learners."
+            : "Sign in to find mentors matched to your goals, level, and preferences."}
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           {[

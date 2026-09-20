@@ -20,7 +20,9 @@ WORKDIR /app
 
 RUN apk add --no-cache curl \
     && addgroup -S app \
-    && adduser -S -G app app
+    && adduser -S -G app app \
+    && mkdir -p /data/mentor-media \
+    && chown -R app:app /data/mentor-media
 
 COPY --from=build /workspace/app.jar /app/app.jar
 

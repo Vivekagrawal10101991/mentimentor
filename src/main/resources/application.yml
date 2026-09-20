@@ -17,6 +17,11 @@ spring:
         format_sql: true
     open-in-view: false
 
+  servlet:
+    multipart:
+      max-file-size: ${MENTOR_MEDIA_MAX_UPLOAD:100MB}
+      max-request-size: ${MENTOR_MEDIA_MAX_UPLOAD:100MB}
+
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -79,6 +84,11 @@ app:
     password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:}
     learning-request-notify-to: ${MAIL_LEARNING_REQUEST_NOTIFY_TO:dubeyanmol228@gmail.com,vivekspeaks1010@gmail.com}
+
+  # Mentor introduction videos and future profile media (filesystem MVP).
+  media:
+    storage-path: ${MENTOR_MEDIA_STORAGE_PATH:data/mentor-media}
+    max-file-bytes: ${MENTOR_MEDIA_MAX_FILE_BYTES:104857600}
 
   jwt:
     secret: ${JWT_SECRET:replace-with-strong-secret}

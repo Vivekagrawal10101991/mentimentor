@@ -1,6 +1,7 @@
 package com.mentormarketplace.notification;
 
 import com.mentormarketplace.config.MailNotificationProperties;
+import com.mentormarketplace.request.model.LearningRequest;
 import com.mentormarketplace.user.model.User;
 import jakarta.mail.internet.MimeMessage;
 import java.util.List;
@@ -11,14 +12,14 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 @Service
-public class SmtpSignInNotifier implements SignInNotifier {
+public class SmtpLearningRequestNotifier implements LearningRequestNotifier {
 
-    private static final Logger log = LoggerFactory.getLogger(SmtpSignInNotifier.class);
+    private static final Logger log = LoggerFactory.getLogger(SmtpLearningRequestNotifier.class);
 
     private final MailNotificationProperties mailProperties;
     private final JavaMailSender mailSender;
 
-    public SmtpSignInNotifier(
+    public SmtpLearningRequestNotifier(
             MailNotificationProperties mailProperties,
             JavaMailSender mailSender
     ) {
@@ -27,17 +28,17 @@ public class SmtpSignInNotifier implements SignInNotifier {
     }
 
     @Override
-    public void notifyUserSignedIn(User user) {
+    public void notifyNewLearningRequest(User mentee, LearningRequest request) {
         List<String> recipients = mailProperties.notifyRecipients();
         if (recipients.isEmpty()) {
-            log.warn("Skipping sign-in email: no recipients configured");
+            log.warn("Skipping learning-request email: no recipients configured");
             return;
         }
 
-        String personName = displayName(user);
-        String userEmail = blankToDash(user.getEmail());
-        String subject = "MENTIMENTOR — New sign-in from " + personName;
-        String body = buildBody(personName, userEmail, user);
+        String personName = displayName(mentee);
+        String userEmail = blankToDash(mentee.getEmail());
+        String subject = "MENTIMENTOR — New learning interest from " + personName;
+        String body = buildBody(personName, userEmail, mentee, request);
 
         if (!mailProperties.isSmtpConfigured()) {
             log.warn(
@@ -52,7 +53,7 @@ public class SmtpSignInNotifier implements SignInNotifier {
                     recipients,
                     subject
             );
-            log.info("Skipped sign-in email body:\n{}", body);
+            log.info("Skipped learning-request email body:\n{}", body);
             return;
         }
 
@@ -65,12 +66,12 @@ public class SmtpSignInNotifier implements SignInNotifier {
             helper.setText(body, false);
             mailSender.send(message);
             log.info(
-                    "Sent MENTIMENTOR sign-in notification to {} for user {}",
+                    "Sent MENTIMENTOR learning-request notification to {} for mentee {}",
                     recipients,
-                    user.getId()
+                    mentee.getId()
             );
         } catch (Exception ex) {
-            // Never fail sign-in because email delivery failed.
+            // Never fail the learning request because email delivery failed.
             String hint = "";
             Throwable cause = ex;
             while (cause != null) {
@@ -87,7 +88,7 @@ public class SmtpSignInNotifier implements SignInNotifier {
                 cause = cause.getCause();
             }
             log.error(
-                    "Failed to send MENTIMENTOR sign-in email to {}: {}.{}",
+                    "Failed to send MENTIMENTOR learning-request email to {}: {}.{}",
                     recipients,
                     ex.getMessage(),
                     hint,
@@ -96,14 +97,47 @@ public class SmtpSignInNotifier implements SignInNotifier {
         }
     }
 
-    private static String buildBody(String personName, String userEmail, User user) {
-        String phone = phoneDisplay(user);
+    private static String buildBody(
+            String personName,
+            String userEmail,
+            User mentee,
+            LearningRequest request
+    ) {
+        String phone = phoneDisplay(mentee);
         StringBuilder sb = new StringBuilder();
-        sb.append("A person signed in to MENTIMENTOR.\n\n");
+        sb.append("A mentee on MENTIMENTOR submitted a learning request.\n\n");
         sb.append("Person: ").append(personName).append('\n');
         sb.append("Email: ").append(userEmail).append('\n');
         sb.append("Phone: ").append(phone).append('\n');
-        sb.append("User ID: ").append(user.getId()).append('\n');
+        sb.append("User ID: ").append(mentee.getId()).append('\n');
+        sb.append('\n');
+        sb.append("Interested in learning:\n");
+        sb.append("  Category: ").append(blankToDash(request.getCategory())).append('\n');
+        sb.append("  Subcategory / subject: ")
+                .append(blankToDash(request.getSubcategory()))
+                .append('\n');
+        sb.append("  Mode: ").append(blankToDash(request.getMode())).append('\n');
+        sb.append("  Schedule type: ")
+                .append(blankToDash(request.getScheduleType()))
+                .append('\n');
+        if (notBlank(request.getPreferredSchedule())) {
+            sb.append("  Preferred schedule / notes: ")
+                    .append(request.getPreferredSchedule().trim())
+                    .append('\n');
+        }
+        if (notBlank(request.getLocationPreference())) {
+            sb.append("  Location preference: ")
+                    .append(request.getLocationPreference().trim())
+                    .append('\n');
+        }
+        if (notBlank(request.getOfflineVenueType())) {
+            sb.append("  Offline venue: ")
+                    .append(request.getOfflineVenueType().trim())
+                    .append('\n');
+        }
+        sb.append('\n');
+        sb.append("Request ID: ").append(request.getId()).append('\n');
+        sb.append("Status: ").append(blankToDash(request.getStatus())).append('\n');
         sb.append('\n');
         sb.append("— Mentimentor notifications\n");
         return sb.toString();
@@ -132,7 +166,6 @@ public class SmtpSignInNotifier implements SignInNotifier {
         if (cc.isBlank() && national.isBlank()) {
             return "—";
         }
-        // Hide synthetic Google-only placeholders from ops emails.
         if ("+999".equals(cc)) {
             return "—";
         }

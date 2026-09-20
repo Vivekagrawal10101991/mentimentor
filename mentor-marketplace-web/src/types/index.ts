@@ -176,6 +176,13 @@ export interface CreateLearningRequestPayload {
   preferredSchedule?: string;
   locationPreference?: string;
   offlineVenueType?: "AT_MENTOR" | "INVITE_MENTOR";
+  /** academic | non-academic — drives validation & matching signals */
+  requestTrack?: "academic" | "non-academic";
+  goals?: string[];
+  currentLevel?: string;
+  learningPreferences?: string[];
+  additionalSkills?: string[];
+  otherDescription?: string;
 }
 
 export interface LearningRequestResponse {
@@ -192,6 +199,12 @@ export interface LearningRequestResponse {
   matchingNote: string;
   confirmationExpiresAt?: string | null;
   confirmationRemainingSeconds?: number | null;
+  requestTrack?: string | null;
+  goals?: string[] | null;
+  currentLevel?: string | null;
+  learningPreferences?: string[] | null;
+  additionalSkills?: string[] | null;
+  otherDescription?: string | null;
 }
 
 export interface DashboardLearningRequestSummary {
@@ -314,6 +327,8 @@ export type MentorDetailData = MentorSearchItem & {
   pedagogyRating?: number | null;
   whyThisMentor?: string | null;
   teachingMode?: string | null;
+  nonAcademicTrack?: boolean;
+  hasShowcase?: boolean;
 };
 
 export interface MentorDetailResponse {

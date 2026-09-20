@@ -5,8 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/Logo";
 import { LocationSuggestInput } from "@/components/LocationSuggestInput";
+import { VideoUploader } from "@/components/VideoUploader";
+import { MediaGalleryUploader } from "@/components/MediaGalleryUploader";
+import { ResumeUploader } from "@/components/ResumeUploader";
 import { COUNTRY_CODES, iso2ForDialCode } from "@/constants/countryCodes";
 import { normalizeApiError } from "@/lib/apiError";
+import { isNonAcademicOnlyFromCategories, isNonAcademicOnlyTrack } from "@/lib/mentorCategories";
+import { NON_ACADEMIC_CATEGORIES } from "@/constants/nonAcademicCatalog";
 import { parseResumeFile } from "@/lib/parseResume";
 import { getStoredAccessToken } from "@/lib/sessionUser";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
@@ -25,12 +30,6 @@ import {
   Mail,
   Calendar,
   BookOpen,
-  Music,
-  Dumbbell,
-  Code2,
-  Palette,
-  Languages,
-  Trophy,
   Brain,
   CheckCheck,
   Clock,
@@ -39,6 +38,8 @@ import {
   BadgeCheck,
   Pencil,
   Sparkles,
+  Video,
+  Trophy,
 } from "lucide-react";
 
 type FlowStep =
@@ -47,6 +48,9 @@ type FlowStep =
   | "expertise"
   | "education"
   | "profile-preview"
+  | "show-expertise"
+  | "almost-there"
+  | "under-review"
   | "knowledge-intro"
   | "knowledge-quiz"
   | "knowledge-result"
@@ -66,6 +70,7 @@ type MentorOnboardingStatus = {
   onboardingStep?: number;
   onboardingStatus?: string;
   profileCompletenessPercent?: number;
+  verificationStatus?: string | null;
   knowledgeRating?: number | null;
   pedagogyRating?: number | null;
   recommendedHourlyRate?: number | null;
@@ -82,14 +87,20 @@ type MentorOnboardingStatus = {
   yearOfCompletion?: number | null;
   teachingExperienceYears?: number | null;
   professionalExperienceYears?: number | null;
+  experienceDetails?: string | null;
   expertiseCategories?: string[];
   expertiseSubcategories?: string[];
   knowledgeAssessmentComplete?: boolean;
   pedagogyAssessmentComplete?: boolean;
   identityVerificationComplete?: boolean;
+  hasIntroVideo?: boolean;
+  hasResume?: boolean;
+  workItemCount?: number;
+  nonAcademicTrack?: boolean;
+  evidenceComplete?: boolean;
 };
 
-const FLOW_STEPS: { id: FlowStep; label: string; stepNum: number }[] = [
+const FLOW_STEPS_ACADEMIC: { id: FlowStep; label: string; stepNum: number }[] = [
   { id: "basic", label: "Basic Info", stepNum: 1 },
   { id: "expertise", label: "Expertise", stepNum: 2 },
   { id: "education", label: "Education", stepNum: 3 },
@@ -98,6 +109,13 @@ const FLOW_STEPS: { id: FlowStep; label: string; stepNum: number }[] = [
   { id: "ai-interview", label: "Interview", stepNum: 6 },
   { id: "verification", label: "Verify", stepNum: 7 },
   { id: "final-evaluation", label: "Complete", stepNum: 8 },
+];
+
+const FLOW_STEPS_NON_ACADEMIC: { id: FlowStep; label: string; stepNum: number }[] = [
+  { id: "basic", label: "Basic Info", stepNum: 1 },
+  { id: "expertise", label: "Expertise", stepNum: 2 },
+  { id: "show-expertise", label: "Your work", stepNum: 3 },
+  { id: "almost-there", label: "Verify", stepNum: 4 },
 ];
 
 const subjectCategories = [
@@ -133,14 +151,12 @@ const subjectCategories = [
   },
 ];
 
-const skillCategories = [
-  { id: "music", label: "Music", icon: Music, subs: ["Vocal", "Guitar", "Piano", "Western Music", "Indian Classical", "Tabla"] },
-  { id: "fitness", label: "Fitness", icon: Dumbbell, subs: ["General Fitness", "Strength Training", "Yoga", "Sports Conditioning", "Zumba"] },
-  { id: "coding", label: "Coding", icon: Code2, subs: ["Python", "JavaScript", "Web Dev", "Data Science", "App Dev", "AI/ML"] },
-  { id: "art", label: "Art & Design", icon: Palette, subs: ["Drawing", "Painting", "Sketching", "Digital Art", "UI Design"] },
-  { id: "languages", label: "Languages", icon: Languages, subs: ["Hindi", "French", "Spanish", "German", "Japanese", "Mandarin"] },
-  { id: "sports", label: "Sports", icon: Trophy, subs: ["Cricket", "Football", "Badminton", "Tennis", "Swimming", "Chess"] },
-];
+const skillCategories = NON_ACADEMIC_CATEGORIES.map((c) => ({
+  id: c.id,
+  label: c.label,
+  icon: c.icon,
+  subs: c.subcategories.map((s) => s.label),
+}));
 
 const knowledgeQuestions = [
   {
@@ -270,17 +286,22 @@ function StepHeader({
   currentStep,
   onBack,
   completeness,
+  nonAcademic,
 }: {
   currentStep: FlowStep;
   onBack?: () => void;
   completeness?: number;
+  nonAcademic?: boolean;
 }) {
-  const stepNum = FLOW_STEPS.find((s) => s.id === currentStep)?.stepNum ?? 1;
+  const steps = nonAcademic ? FLOW_STEPS_NON_ACADEMIC : FLOW_STEPS_ACADEMIC;
+  const totalSteps = steps.length;
+  const stepNum = steps.find((s) => s.id === currentStep)?.stepNum
+    ?? (currentStep === "under-review" ? totalSteps : 1);
   const progressPct =
     completeness != null
       ? Math.min(completeness, 100)
-      : Math.min(((stepNum - 1) / 7) * 100, 100);
-  const hidePills = currentStep === "mentor-hub";
+      : Math.min(((stepNum - 1) / Math.max(totalSteps - 1, 1)) * 100, 100);
+  const hidePills = currentStep === "mentor-hub" || currentStep === "under-review";
 
   return (
     <div className="sticky top-0 z-30 bg-background border-b border-border">
@@ -306,7 +327,7 @@ function StepHeader({
           </div>
           {!hidePills ? (
             <span className="text-xs text-muted-foreground font-medium">
-              Step {stepNum} of 8
+              Step {stepNum} of {totalSteps}
             </span>
           ) : (
             <span className="text-xs text-muted-foreground font-medium">Mentor profile</span>
@@ -316,7 +337,7 @@ function StepHeader({
         {!hidePills ? (
           <>
             <div className="flex gap-1.5 mb-2">
-              {FLOW_STEPS.map((s) => (
+              {steps.map((s) => (
                 <div
                   key={s.id}
                   className={`h-1 flex-1 rounded-full transition-all duration-500 ${
@@ -335,7 +356,7 @@ function StepHeader({
 
 export function MentorOnboardingPage() {
   const allowed = useRequireAuth({
-    authPath: "/signup",
+    authPath: "/login",
     fallbackReturn: "/profiles/mentor",
   });
   const navigate = useNavigate();
@@ -343,8 +364,11 @@ export function MentorOnboardingPage() {
   const [flow, setFlow] = useState<FlowStep>("basic");
   const [hydrating, setHydrating] = useState(true);
   const [status, setStatus] = useState<MentorOnboardingStatus | null>(null);
-  const [editIntent, setEditIntent] = useState<"subjects" | "resume" | null>(null);
+  const [editIntent, setEditIntent] = useState<"subjects" | "resume" | "intro-video" | "work" | null>(null);
   const [addedSubjectsForQuiz, setAddedSubjectsForQuiz] = useState(false);
+  const [additionalExperience, setAdditionalExperience] = useState("");
+  const [workItemCount, setWorkItemCount] = useState(0);
+  const [submittingVerification, setSubmittingVerification] = useState(false);
 
   // Basic info
   const [basic, setBasic] = useState({
@@ -435,8 +459,12 @@ export function MentorOnboardingPage() {
     const nextSubjects: string[] = [];
     const nextSkills: string[] = [];
     for (const cat of cats) {
-      if (subjectCategories.some((c) => c.id === cat)) nextSubjects.push(cat);
-      else if (skillCategories.some((c) => c.id === cat)) nextSkills.push(cat);
+      if (subjectCategories.some((c) => c.id === cat)) {
+        nextSubjects.push(cat);
+      } else {
+        // Catalog skill, legacy skill (e.g. coding), or custom non-academic id
+        nextSkills.push(cat);
+      }
     }
     setSelectedSubjects(Array.from(new Set(nextSubjects)));
     setSelectedSkills(Array.from(new Set(nextSkills)));
@@ -465,6 +493,45 @@ export function MentorOnboardingPage() {
     if (data.mentimentorRating != null) {
       setPlatformRating(Number(data.mentimentorRating));
     }
+    if (data.experienceDetails) {
+      const looksLikeEduDump =
+        /Qualification:|College:|Degree:|Resume:/i.test(data.experienceDetails);
+      const nonAcademic =
+        !!data.nonAcademicTrack || isNonAcademicOnlyFromCategories(data.expertiseCategories);
+      if (nonAcademic && looksLikeEduDump) {
+        setAdditionalExperience("");
+      } else {
+        setAdditionalExperience(data.experienceDetails);
+      }
+    }
+    if (typeof data.workItemCount === "number") {
+      setWorkItemCount(data.workItemCount);
+    }
+  }, []);
+
+  const isNonAcademic = useMemo(() => {
+    if (status?.nonAcademicTrack) return true;
+    if (selectedSubjects.length || selectedSkills.length) {
+      return isNonAcademicOnlyTrack(selectedSubjects, selectedSkills);
+    }
+    return isNonAcademicOnlyFromCategories(status?.expertiseCategories);
+  }, [status?.nonAcademicTrack, status?.expertiseCategories, selectedSubjects, selectedSkills]);
+
+  const handleWorkItemsChange = useCallback((items: { id: string }[]) => {
+    setWorkItemCount(items.length);
+    setStatus((prev) =>
+      prev
+        ? {
+            ...prev,
+            workItemCount: items.length,
+            evidenceComplete: !!prev.hasIntroVideo && items.length > 0,
+          }
+        : prev
+    );
+  }, []);
+
+  const handleResumeMetaChange = useCallback((meta: { hasResume: boolean }) => {
+    setStatus((prev) => (prev ? { ...prev, hasResume: meta.hasResume } : prev));
   }, []);
 
   const resumeFlowFromStatus = useCallback(
@@ -476,15 +543,28 @@ export function MentorOnboardingPage() {
       const verified = !!data.identityVerificationComplete;
       const hasExpertise = (data.expertiseCategories?.length ?? 0) > 0;
       const hasEducation = !!(data.highestQualification || data.college || data.degree);
+      const nonAcademic =
+        !!data.nonAcademicTrack || isNonAcademicOnlyFromCategories(data.expertiseCategories);
+      const underReview =
+        (data.verificationStatus || "").toUpperCase() === "UNDER_REVIEW" && completed;
 
       if (intent === "subjects") return "expertise";
-      if (intent === "resume") return "education";
+      if (intent === "resume") return nonAcademic ? "show-expertise" : "education";
+      if (intent === "work" || intent === "intro-video") {
+        return nonAcademic ? "show-expertise" : "profile-preview";
+      }
       if (intent === "knowledge") return "knowledge-intro";
       if (intent === "pedagogy") return "pedagogy-intro";
       if (intent === "interview") return "ai-interview-intro";
       if (intent === "continue") {
         if (!data.city || !data.teachingMode) return "basic";
         if (!hasExpertise) return "expertise";
+        if (nonAcademic) {
+          if (!data.evidenceComplete) return "show-expertise";
+          if (underReview) return "under-review";
+          if (!verified) return "almost-there";
+          return "under-review";
+        }
         if (!hasEducation) return "education";
         if (!knowledgeDone) return "knowledge-intro";
         if (!pedagogyDone) return "pedagogy-intro";
@@ -493,6 +573,7 @@ export function MentorOnboardingPage() {
       }
 
       if (hasMentor && (completed || hasExpertise || data.onboardingStep)) {
+        if (nonAcademic && underReview) return "under-review";
         return "mentor-hub";
       }
       return "basic";
@@ -578,7 +659,24 @@ export function MentorOnboardingPage() {
     }
     for (const id of selectedSkills) {
       const cat = skillCategories.find((c) => c.id === id);
-      if (!cat) continue;
+      if (!cat) {
+        // Preserve legacy / unknown skill categories and their stored sub labels
+        const legacySubs = selectedSubs.filter((s) =>
+          (status?.expertiseCategories ?? []).some(
+            (c, i) => c === id && (status?.expertiseSubcategories?.[i] === s)
+          )
+        );
+        if (legacySubs.length === 0) {
+          cats.push(id);
+          subs.push("General");
+        } else {
+          for (const s of legacySubs) {
+            cats.push(id);
+            subs.push(s);
+          }
+        }
+        continue;
+      }
       const chosen = selectedSubs.filter((s) => cat.subs.includes(s));
       if (chosen.length === 0) {
         cats.push(cat.id);
@@ -591,39 +689,47 @@ export function MentorOnboardingPage() {
       }
     }
     return {
-      expertiseCategories: cats.length ? cats : ["mathematics"],
-      expertiseSubcategories: subs.length ? subs : ["School Mathematics"],
+      ...(cats.length
+        ? { expertiseCategories: cats, expertiseSubcategories: subs }
+        : {}),
     };
-  }, [selectedSubjects, selectedSkills, selectedSubs]);
+  }, [selectedSubjects, selectedSkills, selectedSubs, status?.expertiseCategories, status?.expertiseSubcategories]);
 
   const profileFieldsPayload = useCallback(() => {
     const teachYears = Number.parseInt(edu.teachingExp || "0", 10);
     const totalYears = Number.parseInt(edu.totalExp || "0", 10);
     const year = Number.parseInt(edu.year || "0", 10);
-    return {
+    const nonAcademicPath = isNonAcademicOnlyTrack(selectedSubjects, selectedSkills);
+    const payload: Record<string, unknown> = {
       firstName: basic.name.split(" ")[0] || basic.name,
       lastName: basic.name.split(" ").slice(1).join(" ") || undefined,
       gender: basic.gender || undefined,
       city: basic.city || undefined,
       teachingMode: teachingModeApi,
       languages: ["en"],
-      highestQualification: edu.qualification || undefined,
-      college: edu.college || undefined,
-      degree: edu.degree || undefined,
-      yearOfCompletion: Number.isFinite(year) && year > 0 ? year : undefined,
-      marksOrCgpa: edu.cgpa || undefined,
-      professionalExperienceYears: Number.isFinite(totalYears) ? totalYears : undefined,
-      teachingExperienceYears: Number.isFinite(teachYears) ? teachYears : undefined,
-      experienceDetails: [
+    };
+    if (!nonAcademicPath) {
+      payload.highestQualification = edu.qualification || undefined;
+      payload.college = edu.college || undefined;
+      payload.degree = edu.degree || undefined;
+      payload.yearOfCompletion = Number.isFinite(year) && year > 0 ? year : undefined;
+      payload.marksOrCgpa = edu.cgpa || undefined;
+      payload.professionalExperienceYears = Number.isFinite(totalYears) ? totalYears : undefined;
+      payload.teachingExperienceYears = Number.isFinite(teachYears) ? teachYears : undefined;
+      const eduNotes = [
         edu.qualification && `Qualification: ${edu.qualification}`,
         edu.college && `College: ${edu.college}`,
         edu.degree && `Degree: ${edu.degree}`,
         resumeFileName && `Resume: ${resumeFileName}`,
       ]
         .filter(Boolean)
-        .join(". "),
-    };
-  }, [basic, edu, teachingModeApi, resumeFileName]);
+        .join(". ");
+      if (eduNotes) {
+        payload.experienceDetails = eduNotes;
+      }
+    }
+    return payload;
+  }, [basic, edu, teachingModeApi, resumeFileName, selectedSubjects, selectedSkills]);
 
   async function persistOnboarding(partial: Record<string, unknown>, next?: FlowStep) {
     if (!getStoredAccessToken()) {
@@ -633,9 +739,13 @@ export function MentorOnboardingPage() {
     setSaving(true);
     setSaveError(null);
     try {
+      // Drop undefined keys so they don't overwrite intentional omissions oddly.
+      const body = Object.fromEntries(
+        Object.entries(partial).filter(([, v]) => v !== undefined)
+      );
       const { data } = await httpClient.post<MentorOnboardingStatus>(
         endpoints.mentorsMeOnboarding,
-        partial
+        body
       );
       applyStatusToForm(data);
       if (data?.recommendedHourlyRate != null) {
@@ -648,6 +758,7 @@ export function MentorOnboardingPage() {
       return true;
     } catch (err) {
       setSaveError(normalizeApiError(err));
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return false;
     } finally {
       setSaving(false);
@@ -655,12 +766,24 @@ export function MentorOnboardingPage() {
   }
 
   async function saveAndContinueLater(step: number, extra: Record<string, unknown> = {}) {
-    const ok = await persistOnboarding({
+    const expertise = buildExpertisePayload();
+    const payload: Record<string, unknown> = {
       step,
       ...profileFieldsPayload(),
-      ...buildExpertisePayload(),
+      ...expertise,
       ...extra,
-    });
+    };
+    if (isNonAcademicOnlyTrack(selectedSubjects, selectedSkills)) {
+      const note = typeof extra.experienceDetails === "string"
+        ? extra.experienceDetails
+        : additionalExperience.trim();
+      if (note) {
+        payload.experienceDetails = note;
+      } else {
+        delete payload.experienceDetails;
+      }
+    }
+    const ok = await persistOnboarding(payload);
     if (ok) navigate("/profiles", { replace: true });
   }
 
@@ -721,6 +844,28 @@ export function MentorOnboardingPage() {
     }
   }
 
+  async function finalizeNonAcademicVerification() {
+    if (submittingVerification) return;
+    setSubmittingVerification(true);
+    try {
+      const ok = await persistOnboarding(
+        {
+          step: 4,
+          completeOnboarding: true,
+          ...profileFieldsPayload(),
+          ...buildExpertisePayload(),
+          experienceDetails: additionalExperience.trim() || undefined,
+          panNumber: verif.pan || undefined,
+          aadhaarNumber: verif.aadhaar || undefined,
+        },
+        "under-review"
+      );
+      return ok;
+    } finally {
+      setSubmittingVerification(false);
+    }
+  }
+
   async function finalizeAndShowRate() {
     const knowledgeDone =
       status?.knowledgeAssessmentComplete ||
@@ -766,6 +911,15 @@ export function MentorOnboardingPage() {
 
   const pendingItems = useMemo(() => {
     const items: string[] = [];
+    if (isNonAcademic) {
+      if (!status?.hasIntroVideo) items.push("Introduction video");
+      if ((status?.workItemCount ?? workItemCount) < 1) items.push("Work samples");
+      if (!status?.identityVerificationComplete) items.push("Identity verification");
+      if ((status?.onboardingStatus || "").toUpperCase() !== "COMPLETED") {
+        items.push("Submit for verification");
+      }
+      return items;
+    }
     if (!status?.knowledgeAssessmentComplete && status?.knowledgeRating == null) {
       items.push("Subject knowledge quiz");
     }
@@ -779,7 +933,7 @@ export function MentorOnboardingPage() {
       items.push("Finish mentor profile");
     }
     return items;
-  }, [status]);
+  }, [status, isNonAcademic, workItemCount]);
 
   if (!allowed) {
     return null;
@@ -798,14 +952,21 @@ export function MentorOnboardingPage() {
       <StepHeader
         currentStep={flow}
         completeness={status?.profileCompletenessPercent}
+        nonAcademic={isNonAcademic}
         onBack={
-          flow === "basic" || flow === "mentor-hub"
+          flow === "basic" || flow === "mentor-hub" || flow === "under-review"
             ? undefined
             : () => {
                 const backs: Partial<Record<FlowStep, FlowStep>> = {
                   expertise: status?.mentorId ? "mentor-hub" : "basic",
                   education: editIntent === "resume" ? "mentor-hub" : "expertise",
-                  "profile-preview": "education",
+                  "show-expertise":
+                    editIntent === "work" || editIntent === "intro-video" || editIntent === "resume"
+                      ? "mentor-hub"
+                      : "expertise",
+                  "almost-there": "show-expertise",
+                  "profile-preview":
+                    editIntent === "intro-video" ? "mentor-hub" : "education",
                   "knowledge-intro": "profile-preview",
                   "knowledge-quiz": "knowledge-intro",
                   "knowledge-result": "knowledge-quiz",
@@ -852,8 +1013,9 @@ export function MentorOnboardingPage() {
                   : "Finish your mentor profile"}
               </h1>
               <p className="text-muted-foreground">
-                Your progress is saved. Come back anytime to add subjects, update your resume, or
-                complete pending assessments.
+                {isNonAcademic
+                  ? "Your progress is saved. Come back anytime to update your intro video, work samples, or resume."
+                  : "Your progress is saved. Come back anytime to add subjects, update your resume, or complete pending assessments."}
               </p>
             </div>
 
@@ -901,7 +1063,9 @@ export function MentorOnboardingPage() {
                 <div className="flex-1">
                   <p className="font-semibold text-foreground">Add new subjects</p>
                   <p className="text-sm text-muted-foreground">
-                    Expand what you teach — new subjects can take a quiz now or later
+                    {isNonAcademic
+                      ? "Expand the skills you mentor"
+                      : "Expand what you teach — new subjects can take a quiz now or later"}
                   </p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -911,23 +1075,62 @@ export function MentorOnboardingPage() {
                 type="button"
                 onClick={() => {
                   setEditIntent("resume");
-                  setEduMode("upload");
-                  go("education");
+                  if (isNonAcademic) {
+                    go("show-expertise");
+                  } else {
+                    setEduMode("upload");
+                    go("education");
+                  }
                 }}
                 className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
               >
                 <Upload className="h-5 w-5 text-[#243B8F]" />
                 <div className="flex-1">
-                  <p className="font-semibold text-foreground">Re-upload resume</p>
+                  <p className="font-semibold text-foreground">
+                    {isNonAcademic
+                      ? status?.hasResume
+                        ? "Update resume"
+                        : "Add resume (optional)"
+                      : "Re-upload resume"}
+                  </p>
                   <p className="text-sm text-muted-foreground">
-                    Refresh education details from an updated resume
+                    {isNonAcademic
+                      ? "Optional PDF or DOC to show your experience"
+                      : "Refresh education details from an updated resume"}
                   </p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-muted-foreground" />
               </button>
 
-              {(!status?.knowledgeAssessmentComplete && status?.knowledgeRating == null) ||
-              addedSubjectsForQuiz ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditIntent(isNonAcademic ? "work" : "intro-video");
+                  go(isNonAcademic ? "show-expertise" : "profile-preview");
+                }}
+                className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
+              >
+                <Video className="h-5 w-5 text-[#243B8F]" />
+                <div className="flex-1">
+                  <p className="font-semibold text-foreground">
+                    {isNonAcademic
+                      ? "Update intro video & work"
+                      : status?.hasIntroVideo
+                        ? "Update introduction video"
+                        : "Add introduction video"}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {isNonAcademic
+                      ? "Show learners what you can do"
+                      : "Record or upload a short video so learners can meet you"}
+                  </p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              </button>
+
+              {!isNonAcademic &&
+              ((!status?.knowledgeAssessmentComplete && status?.knowledgeRating == null) ||
+                addedSubjectsForQuiz) ? (
                 <button
                   type="button"
                   onClick={() => go("knowledge-intro")}
@@ -942,7 +1145,9 @@ export function MentorOnboardingPage() {
                 </button>
               ) : null}
 
-              {!status?.pedagogyAssessmentComplete && status?.pedagogyRating == null ? (
+              {!isNonAcademic &&
+              !status?.pedagogyAssessmentComplete &&
+              status?.pedagogyRating == null ? (
                 <button
                   type="button"
                   onClick={() => go("pedagogy-intro")}
@@ -957,18 +1162,20 @@ export function MentorOnboardingPage() {
                 </button>
               ) : null}
 
-              <button
-                type="button"
-                onClick={() => go("ai-interview-intro")}
-                className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
-              >
-                <Pencil className="h-5 w-5 text-[#243B8F]" />
-                <div className="flex-1">
-                  <p className="font-semibold text-foreground">AI interview</p>
-                  <p className="text-sm text-muted-foreground">Optional — take now or later</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </button>
+              {!isNonAcademic ? (
+                <button
+                  type="button"
+                  onClick={() => go("ai-interview-intro")}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
+                >
+                  <Pencil className="h-5 w-5 text-[#243B8F]" />
+                  <div className="flex-1">
+                    <p className="font-semibold text-foreground">AI interview</p>
+                    <p className="text-sm text-muted-foreground">Optional — take now or later</p>
+                  </div>
+                  <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                </button>
+              ) : null}
 
               {(status?.onboardingStatus || "").toUpperCase() !== "COMPLETED" ? (
                 <Button
@@ -993,7 +1200,9 @@ export function MentorOnboardingPage() {
             className="py-8 space-y-6"
           >
             <div>
-              <p className="text-sm text-accent font-semibold mb-1">Step 1 of 8 · Basic Information</p>
+              <p className="text-sm text-accent font-semibold mb-1">
+                Step 1 of {isNonAcademic ? 4 : 8} · Basic Information
+              </p>
               <h1 className="text-3xl font-bold text-foreground mb-2" style={{ fontFamily: "var(--font-display)" }}>
                 Let's start with the basics
               </h1>
@@ -1185,7 +1394,9 @@ export function MentorOnboardingPage() {
             className="py-8 space-y-6"
           >
             <div>
-              <p className="text-sm text-accent font-semibold mb-1">Step 2 of 8 · Your Expertise</p>
+              <p className="text-sm text-accent font-semibold mb-1">
+                Step 2 of {isNonAcademic ? 4 : 8} · Your Expertise
+              </p>
               <h1 className="text-3xl font-bold text-foreground mb-2" style={{ fontFamily: "var(--font-display)" }}>
                 What can you mentor?
               </h1>
@@ -1242,9 +1453,12 @@ export function MentorOnboardingPage() {
 
             <div>
               <p className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <Trophy className="w-4 h-4" /> Skills & Other
+                <Trophy className="w-4 h-4" /> Skills & hobbies
               </p>
-              <div className="grid grid-cols-3 gap-3">
+              <p className="text-xs text-muted-foreground mb-3">
+                Pick the skills you can help people learn. No quizzes or lesson plans needed.
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {skillCategories.map((cat) => (
                   <button
                     key={cat.id}
@@ -1299,11 +1513,12 @@ export function MentorOnboardingPage() {
                     ...buildExpertisePayload(),
                   });
                   if (!ok) return;
-                  setAddedSubjectsForQuiz(editIntent === "subjects");
+                  const nonAcademicPath = isNonAcademicOnlyTrack(selectedSubjects, selectedSkills);
+                  setAddedSubjectsForQuiz(editIntent === "subjects" && !nonAcademicPath);
                   if (editIntent === "subjects") {
-                    go("knowledge-intro");
+                    go(nonAcademicPath ? "mentor-hub" : "knowledge-intro");
                   } else {
-                    go("education");
+                    go(nonAcademicPath ? "show-expertise" : "education");
                   }
                 })();
               }}
@@ -1321,6 +1536,338 @@ export function MentorOnboardingPage() {
             >
               Save & continue later
             </button>
+          </motion.div>
+        )}
+
+        {/* ──────── NON-ACADEMIC: SHOW YOUR EXPERTISE ──────── */}
+        {flow === "show-expertise" && (
+          <motion.div
+            key="show-expertise"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3 }}
+            className="py-8 space-y-8"
+          >
+            <div>
+              <p className="text-sm text-accent font-semibold mb-1">Step 3 of 4 · Show your expertise</p>
+              <h1
+                className="text-3xl font-bold text-foreground mb-2"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Show your expertise
+              </h1>
+              <p className="text-muted-foreground">
+                Let learners see what you can actually do.
+              </p>
+            </div>
+
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Tell learners a little about yourself</h2>
+                <p className="text-sm text-muted-foreground">
+                  Introduce yourself, your experience, and what you can help someone learn.
+                </p>
+              </div>
+              <VideoUploader
+                loadExisting
+                onStatusChange={(meta) => {
+                  setStatus((prev) =>
+                    prev ? { ...prev, hasIntroVideo: meta.hasIntroVideo } : prev
+                  );
+                }}
+                onUploaded={(meta) => {
+                  setStatus((prev) =>
+                    prev ? { ...prev, hasIntroVideo: meta.hasIntroVideo } : prev
+                  );
+                }}
+              />
+            </section>
+
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Show us your work</h2>
+                <p className="text-sm text-muted-foreground">
+                  Add a few examples of your work, achievements, projects, performances, creations,
+                  or anything else that shows your experience.
+                </p>
+              </div>
+              <MediaGalleryUploader
+                onChange={handleWorkItemsChange}
+              />
+            </section>
+
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Have a resume or CV?</h2>
+                <p className="text-sm text-muted-foreground">
+                  Optional — upload it if it helps show your experience.
+                </p>
+              </div>
+              <ResumeUploader
+                showSkip
+                onChange={handleResumeMetaChange}
+              />
+            </section>
+
+            <section className="space-y-2">
+              <label className="block text-sm font-semibold text-foreground">
+                Anything else you&apos;d like learners to know?
+              </label>
+              <textarea
+                value={additionalExperience}
+                onChange={(e) => setAdditionalExperience(e.target.value.slice(0, 1000))}
+                rows={3}
+                placeholder="Optional short note about your experience…"
+                className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+            </section>
+
+            {saveError ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {saveError}
+              </div>
+            ) : null}
+
+            <Button
+              onClick={() => {
+                void (async () => {
+                  const hasVideo = !!status?.hasIntroVideo;
+                  const hasWork =
+                    workItemCount > 0 || (status?.workItemCount ?? 0) > 0;
+                  if (!hasVideo) {
+                    setSaveError("Please record or upload an introduction video first.");
+                    return;
+                  }
+                  if (!hasWork) {
+                    setSaveError("Please add at least one work sample image.");
+                    return;
+                  }
+                  const ok = await persistOnboarding({
+                    step: 3,
+                    ...profileFieldsPayload(),
+                    ...buildExpertisePayload(),
+                    ...(additionalExperience.trim()
+                      ? { experienceDetails: additionalExperience.trim() }
+                      : {}),
+                  });
+                  if (!ok) return;
+                  if (editIntent === "work" || editIntent === "intro-video" || editIntent === "resume") {
+                    setEditIntent(null);
+                    go("mentor-hub");
+                    return;
+                  }
+                  go("almost-there");
+                })();
+              }}
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
+              disabled={saving}
+            >
+              {saving
+                ? "Saving…"
+                : editIntent
+                  ? "Save & return"
+                  : "Continue to verification"}
+              <ArrowRight className="w-4 h-4 ml-2" />
+            </Button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                void saveAndContinueLater(3, {
+                  ...(additionalExperience.trim()
+                    ? { experienceDetails: additionalExperience.trim() }
+                    : {}),
+                })
+              }
+              className="w-full text-sm text-muted-foreground hover:text-foreground text-center"
+            >
+              {saving ? "Saving…" : "Save & continue later"}
+            </button>
+          </motion.div>
+        )}
+
+        {/* ──────── NON-ACADEMIC: ALMOST THERE ──────── */}
+        {flow === "almost-there" && (
+          <motion.div
+            key="almost-there"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="py-8 space-y-6"
+          >
+            <div>
+              <p className="text-sm text-accent font-semibold mb-1">Step 4 of 4 · Final verification</p>
+              <h1
+                className="text-3xl font-bold text-foreground mb-2"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Almost there
+              </h1>
+              <p className="text-muted-foreground leading-relaxed">
+                We&apos;ll review your profile and submitted information before your mentor profile
+                goes live.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-white p-5 space-y-3 text-sm">
+              <p className="font-semibold text-foreground">Submission summary</p>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Profile</span>
+                <span className="font-medium text-foreground text-right">
+                  {basic.name || "—"} · {basic.city || "—"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Skills</span>
+                <span className="font-medium text-foreground text-right">
+                  {selectedSkills
+                    .map((id) => skillCategories.find((c) => c.id === id)?.label)
+                    .filter(Boolean)
+                    .join(", ") || "—"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Introduction video</span>
+                <span className="font-medium text-foreground">
+                  {status?.hasIntroVideo ? "Ready" : "Missing"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Work samples</span>
+                <span className="font-medium text-foreground">
+                  {status?.workItemCount ?? workItemCount} image
+                  {(status?.workItemCount ?? workItemCount) === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">Resume</span>
+                <span className="font-medium text-foreground">
+                  {status?.hasResume ? "Uploaded" : "Skipped"}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-[#243B8F] rounded-2xl p-5 flex items-start gap-3">
+              <Shield className="w-6 h-6 text-accent flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-white font-semibold text-sm mb-1">Identity check</p>
+                <p className="text-white/65 text-sm leading-relaxed">
+                  PAN and Aadhaar are used only for verification and are never shown publicly.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">
+                  PAN Card Number *
+                </label>
+                <Input
+                  placeholder="ABCDE1234F"
+                  value={verif.pan}
+                  onChange={(e) => setVerif({ ...verif, pan: e.target.value.toUpperCase() })}
+                  className="bg-white font-mono tracking-widest"
+                  maxLength={10}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">
+                  Aadhaar Number *
+                </label>
+                <Input
+                  placeholder="XXXX XXXX XXXX"
+                  value={verif.aadhaar}
+                  onChange={(e) => setVerif({ ...verif, aadhaar: e.target.value })}
+                  className="bg-white font-mono tracking-widest"
+                  maxLength={14}
+                />
+              </div>
+            </div>
+
+            <Button
+              onClick={() => void finalizeNonAcademicVerification()}
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
+              disabled={
+                saving ||
+                submittingVerification ||
+                !verif.pan ||
+                !verif.aadhaar ||
+                (status?.onboardingStatus || "").toUpperCase() === "COMPLETED"
+              }
+            >
+              {submittingVerification || saving
+                ? "Submitting…"
+                : (status?.onboardingStatus || "").toUpperCase() === "COMPLETED"
+                  ? "Already submitted"
+                  : "Submit for Verification"}
+            </Button>
+          </motion.div>
+        )}
+
+        {/* ──────── NON-ACADEMIC: UNDER REVIEW ──────── */}
+        {flow === "under-review" && (
+          <motion.div
+            key="under-review"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.35 }}
+            className="py-8 space-y-6"
+          >
+            <div className="text-center">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-100 text-amber-800 text-sm font-medium mb-4">
+                <Clock className="w-4 h-4" />
+                Under review
+              </div>
+              <h1
+                className="text-3xl font-bold text-foreground mb-2"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                Your profile is under review.
+              </h1>
+              <p className="text-muted-foreground leading-relaxed">
+                Thanks for submitting. Your introduction video, work samples
+                {status?.hasResume ? ", and resume" : ""} are with our team. We&apos;ll notify you
+                when verification finishes. Unapproved profiles stay private until then.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-white p-5 space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Status</span>
+                <span className="font-medium text-amber-700">
+                  {status?.verificationStatus || "UNDER_REVIEW"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Intro video</span>
+                <span className="font-medium">{status?.hasIntroVideo ? "Submitted" : "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Work samples</span>
+                <span className="font-medium">{status?.workItemCount ?? workItemCount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Resume</span>
+                <span className="font-medium">{status?.hasResume ? "On file" : "Not uploaded"}</span>
+              </div>
+            </div>
+
+            <Button
+              onClick={() => {
+                setEditIntent("work");
+                go("show-expertise");
+              }}
+              variant="outline"
+              className="w-full h-12"
+            >
+              View or update what you submitted
+            </Button>
+            <Button
+              onClick={() => navigate("/dashboard")}
+              className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
+            >
+              Go to My Dashboard
+            </Button>
           </motion.div>
         )}
 
@@ -1566,6 +2113,15 @@ export function MentorOnboardingPage() {
               <p className="text-muted-foreground">Here's a preview of your mentor profile. Complete the assessments to unlock your rating.</p>
             </div>
 
+            <VideoUploader
+              loadExisting
+              onUploaded={(meta) => {
+                setStatus((prev) =>
+                  prev ? { ...prev, hasIntroVideo: meta.hasIntroVideo } : prev
+                );
+              }}
+            />
+
             {/* Profile card */}
             <div className="bg-white rounded-2xl border border-border p-6 shadow-sm">
               <div className="flex items-start gap-4 mb-5">
@@ -1620,16 +2176,25 @@ export function MentorOnboardingPage() {
               </div>
             </div>
 
+            {editIntent === "intro-video" ? null : (
             <div className="bg-secondary rounded-xl p-4 border border-border">
               <p className="text-sm font-semibold text-foreground mb-1">Next: Knowledge Assessment</p>
               <p className="text-sm text-muted-foreground">Complete the domain assessment to unlock your preliminary mentimentor rating.</p>
             </div>
+            )}
 
             <Button
-              onClick={() => go("knowledge-intro")}
+              onClick={() => {
+                if (editIntent === "intro-video") {
+                  setEditIntent(null);
+                  go("mentor-hub");
+                  return;
+                }
+                go("knowledge-intro");
+              }}
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
             >
-              Start Knowledge Assessment
+              {editIntent === "intro-video" ? "Back to profile" : "Start Knowledge Assessment"}
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
           </motion.div>

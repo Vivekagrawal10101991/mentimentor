@@ -9,6 +9,7 @@ import com.mentormarketplace.request.dto.LearningRequestResponse;
 import com.mentormarketplace.request.model.LearningRequest;
 import com.mentormarketplace.request.repository.LearningRequestRepository;
 import com.mentormarketplace.request.service.LearningRequestService;
+import com.mentormarketplace.notification.LearningRequestNotifier;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.time.Duration;
@@ -30,15 +31,18 @@ public class LearningRequestServiceImpl implements LearningRequestService {
     private final UserRepository userRepository;
     private final MentorRepository mentorRepository;
     private final LearningRequestRepository learningRequestRepository;
+    private final LearningRequestNotifier learningRequestNotifier;
 
     public LearningRequestServiceImpl(
             UserRepository userRepository,
             MentorRepository mentorRepository,
-            LearningRequestRepository learningRequestRepository
+            LearningRequestRepository learningRequestRepository,
+            LearningRequestNotifier learningRequestNotifier
     ) {
         this.userRepository = userRepository;
         this.mentorRepository = mentorRepository;
         this.learningRequestRepository = learningRequestRepository;
+        this.learningRequestNotifier = learningRequestNotifier;
     }
 
     @Override
@@ -51,6 +55,11 @@ public class LearningRequestServiceImpl implements LearningRequestService {
                 throw new BadRequestException("offlineVenueType must be AT_MENTOR or INVITE_MENTOR");
             }
         }
+        String track = normalizeTrack(request.requestTrack(), request.category());
+        if ("non-academic".equals(track)) {
+            validateNonAcademicCreate(request);
+        }
+
         LearningRequest row = new LearningRequest();
         row.setMentee(user);
         row.setCategory(request.category());
@@ -60,9 +69,19 @@ public class LearningRequestServiceImpl implements LearningRequestService {
         row.setPreferredSchedule(request.preferredSchedule());
         row.setLocationPreference(request.locationPreference());
         row.setOfflineVenueType(request.offlineVenueType());
+        row.setRequestTrack(track);
+        row.setGoals(joinCsv(request.goals()));
+        row.setCurrentLevel(request.currentLevel());
+        row.setLearningPreferences(joinCsv(request.learningPreferences()));
+        row.setAdditionalSkills(joinCsv(request.additionalSkills()));
+        row.setOtherDescription(request.otherDescription());
         row.setStatus(STATUS_PENDING);
         LearningRequest saved = learningRequestRepository.save(row);
-        return toResponse(saved, "Matched by subject, location preference, availability and capability rating");
+        learningRequestNotifier.notifyNewLearningRequest(user, saved);
+        String note = "non-academic".equals(track)
+                ? "Matched by skill category, goals, experience level, preferences and mentor expertise"
+                : "Matched by subject, location preference, availability and capability rating";
+        return toResponse(saved, note);
     }
 
     @Override
@@ -214,8 +233,35 @@ public class LearningRequestServiceImpl implements LearningRequestService {
         if (mentor.getExpertise() == null || mentor.getExpertise().isEmpty()) {
             return false;
         }
-        return mentor.getExpertise().stream()
-                .anyMatch(e -> matchesExpertise(e, request.getCategory(), request.getSubcategory()));
+        List<String> skillTargets = new ArrayList<>();
+        if (request.getSubcategory() != null && !request.getSubcategory().isBlank()) {
+            skillTargets.add(request.getSubcategory());
+        }
+        skillTargets.addAll(splitCsv(request.getAdditionalSkills()));
+
+        boolean nonAcademic = "non-academic".equalsIgnoreCase(
+                request.getRequestTrack() == null ? "" : request.getRequestTrack());
+
+        return mentor.getExpertise().stream().anyMatch(e -> {
+            if (e == null || e.getCategory() == null) {
+                return false;
+            }
+            if (!e.getCategory().equalsIgnoreCase(request.getCategory())) {
+                return false;
+            }
+            // Non-academic: category match is enough when skills overlap loosely.
+            if (nonAcademic) {
+                if (e.getSubcategory() == null || skillTargets.isEmpty()) {
+                    return true;
+                }
+                String mentorSub = e.getSubcategory().trim();
+                return skillTargets.stream()
+                        .anyMatch(t -> mentorSub.equalsIgnoreCase(t.trim())
+                                || mentorSub.toLowerCase().contains(t.trim().toLowerCase())
+                                || t.trim().toLowerCase().contains(mentorSub.toLowerCase()));
+            }
+            return matchesExpertise(e, request.getCategory(), request.getSubcategory());
+        });
     }
 
     private static boolean matchesExpertise(MentorExpertise expertise, String category, String subcategory) {
@@ -224,6 +270,54 @@ public class LearningRequestServiceImpl implements LearningRequestService {
                 && expertise.getSubcategory() != null
                 && expertise.getCategory().equalsIgnoreCase(category)
                 && expertise.getSubcategory().equalsIgnoreCase(subcategory);
+    }
+
+    private static void validateNonAcademicCreate(CreateLearningRequestRequest request) {
+        if (request.goals() != null && request.goals().size() > 3) {
+            throw new BadRequestException("Select at most 3 goals");
+        }
+    }
+
+    private static String normalizeTrack(String requestTrack, String category) {
+        if (requestTrack != null && !requestTrack.isBlank()) {
+            String t = requestTrack.trim().toLowerCase();
+            if ("non-academic".equals(t) || "non_academic".equals(t) || "nonacademic".equals(t)) {
+                return "non-academic";
+            }
+            if ("academic".equals(t)) {
+                return "academic";
+            }
+        }
+        return com.mentormarketplace.mentor.MentorTrack.isAcademicCategory(category)
+                ? "academic"
+                : "non-academic";
+    }
+
+    private static String joinCsv(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        List<String> cleaned = new ArrayList<>();
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                cleaned.add(v.trim());
+            }
+        }
+        return cleaned.isEmpty() ? null : String.join(",", cleaned);
+    }
+
+    private static List<String> splitCsv(String csv) {
+        if (csv == null || csv.isBlank()) {
+            return List.of();
+        }
+        String[] parts = csv.split(",");
+        List<String> out = new ArrayList<>(parts.length);
+        for (String p : parts) {
+            if (p != null && !p.isBlank()) {
+                out.add(p.trim());
+            }
+        }
+        return out;
     }
 
     private static LearningRequestResponse toResponse(LearningRequest saved, String matchingNote) {
@@ -246,7 +340,13 @@ public class LearningRequestServiceImpl implements LearningRequestService {
                 saved.getStatus(),
                 matchingNote != null ? matchingNote : "",
                 saved.getConfirmationExpiresAt(),
-                remaining
+                remaining,
+                saved.getRequestTrack(),
+                splitCsv(saved.getGoals()),
+                saved.getCurrentLevel(),
+                splitCsv(saved.getLearningPreferences()),
+                splitCsv(saved.getAdditionalSkills()),
+                saved.getOtherDescription()
         );
     }
 }

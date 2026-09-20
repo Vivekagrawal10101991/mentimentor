@@ -243,6 +243,15 @@ export function BookingPage() {
                 </span>
               </div>
               <p className="mb-2 text-slate-600">{mentor.headline || "Expert Mentor"}</p>
+              {mentor.hasShowcase || mentor.nonAcademicTrack ? (
+                <Link
+                  to={`/mentors/${mentor.mentorId}/showcase`}
+                  className="mb-2 inline-flex text-sm text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  View intro & work →
+                </Link>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700">
                   KYC

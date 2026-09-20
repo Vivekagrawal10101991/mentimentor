@@ -22,6 +22,15 @@ public interface MentorRepository extends JpaRepository<Mentor, UUID> {
     @Query("""
             select distinct m
             from Mentor m
+            left join fetch m.expertise
+            left join fetch m.user
+            where m.id = :mentorId
+            """)
+    Optional<Mentor> findByIdWithExpertise(@Param("mentorId") UUID mentorId);
+
+    @Query("""
+            select distinct m
+            from Mentor m
             join fetch m.expertise e
             where e.category = :category
               and e.subcategory = :subcategory
@@ -30,4 +39,12 @@ public interface MentorRepository extends JpaRepository<Mentor, UUID> {
             @Param("category") String category,
             @Param("subcategory") String subcategory
     );
+
+    @Query("""
+            select distinct m
+            from Mentor m
+            join fetch m.expertise e
+            where lower(e.category) = lower(:category)
+            """)
+    java.util.List<Mentor> findByExpertiseCategory(@Param("category") String category);
 }

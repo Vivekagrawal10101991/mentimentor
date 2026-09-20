@@ -82,7 +82,11 @@ services:
       ADMIN_PORTAL_SUPER_USERNAME: ${ADMIN_PORTAL_SUPER_USERNAME:-}
       ADMIN_PORTAL_SUPER_PASSWORD: ${ADMIN_PORTAL_SUPER_PASSWORD:-}
       PLATFORM_FEE_PERCENT: ${PLATFORM_FEE_PERCENT:-20.0}
+      MENTOR_MEDIA_STORAGE_PATH: ${MENTOR_MEDIA_STORAGE_PATH:-/data/mentor-media}
+      MENTOR_MEDIA_MAX_FILE_BYTES: ${MENTOR_MEDIA_MAX_FILE_BYTES:-104857600}
       JAVA_OPTS: ${JAVA_OPTS:--XX:MaxRAMPercentage=60.0 -XX:+UseG1GC}
+    volumes:
+      - mentor_media:/data/mentor-media
     depends_on:
       postgres:
         condition: service_healthy
@@ -148,3 +152,4 @@ networks:
 volumes:
   postgres_data:
   redis_data:
+  mentor_media:

@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  Check,
   GraduationCap,
   MapPin,
   Monitor,
@@ -13,18 +12,31 @@ import {
   Star,
   MapPinned,
   Wifi,
+  Loader2,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  GoalPicker,
+  LearningPreferenceSelector,
+  LevelSelector,
+  NonAcademicCategoryGrid,
+  SelectableCard,
+  SubcategoryPicker,
+} from "@/components/nonAcademic/NonAcademicFlowPickers";
+import {
   ACADEMIC_FIELDS,
   DUMMY_MATCHED_MENTORS,
   EXAM_OPTIONS,
   GRADE_OPTIONS,
-  NON_ACADEMIC_FIELDS,
   type DummyMentor,
 } from "@/constants/findMentorOptions";
+import {
+  getNonAcademicCategory,
+  getNonAcademicSubcategoryLabel,
+  isOtherSubcategory,
+} from "@/constants/nonAcademicCatalog";
 import {
   FIND_MENTOR_MATCHES_PATH,
   loadFindMentorPrefs,
@@ -39,8 +51,9 @@ import { buildLearningRequestFromPrefs } from "@/lib/buildLearningRequest";
 import { normalizeApiError } from "@/lib/apiError";
 import { navigateRequiringAuth } from "@/lib/postAuthRedirect";
 import { getStoredAccessToken } from "@/lib/sessionUser";
+import { normalizeMentorSearchResponse } from "@/lib/normalizeMentorSearchResponse";
 import { endpoints, httpClient } from "@/services/api";
-import type { LearningRequestResponse } from "@/types";
+import type { LearningRequestResponse, MentorSearchItem } from "@/types";
 
 const BLUE = "#243B8F";
 const DARK = "#101A5C";
@@ -48,6 +61,10 @@ const DARK = "#101A5C";
 const STEP_ORDER: FindMentorStep[] = [
   "goal",
   "fields",
+  "skill",
+  "na-goals",
+  "na-level",
+  "na-preferences",
   "academic-detail",
   "mode",
   "location",
@@ -55,9 +72,17 @@ const STEP_ORDER: FindMentorStep[] = [
 ];
 
 function visibleSteps(prefs: FindMentorPrefs): FindMentorStep[] {
+  const nonAcademic = prefs.track === "non-academics";
   return STEP_ORDER.filter((s) => {
-    if (s === "academic-detail") return prefs.track === "academics";
-    if (s === "location") return prefs.mode === "offline" || prefs.mode === "both";
+    if (s === "skill" || s === "na-goals" || s === "na-level" || s === "na-preferences") {
+      return nonAcademic;
+    }
+    if (s === "academic-detail" || s === "mode" || s === "location") {
+      if (nonAcademic) return false;
+      if (s === "academic-detail") return prefs.track === "academics";
+      if (s === "location") return prefs.mode === "offline" || prefs.mode === "both";
+      return true;
+    }
     return true;
   });
 }
@@ -72,6 +97,10 @@ function parseStepParam(value: string | null): FindMentorStep | null {
   if (
     value === "goal" ||
     value === "fields" ||
+    value === "skill" ||
+    value === "na-goals" ||
+    value === "na-level" ||
+    value === "na-preferences" ||
     value === "academic-detail" ||
     value === "mode" ||
     value === "location" ||
@@ -94,22 +123,9 @@ function OptionCard({
   className?: string;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`relative text-left transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#243B8F]/25 ${className} ${
-        selected
-          ? "ring-2 ring-[#243B8F] shadow-lg shadow-[#243B8F]/15 scale-[1.01]"
-          : "ring-1 ring-black/8 hover:ring-[#243B8F]/35 hover:shadow-md"
-      }`}
-    >
-      {selected ? (
-        <span className="absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#DFFF2F] text-[#101A5C]">
-          <Check className="h-3.5 w-3.5" strokeWidth={3} />
-        </span>
-      ) : null}
+    <SelectableCard selected={selected} onClick={onClick} className={className}>
       {children}
-    </button>
+    </SelectableCard>
   );
 }
 
@@ -118,11 +134,13 @@ function MentorMatchCard({
   signedIn,
   busy,
   onStart,
+  showcaseLink,
 }: {
   mentor: DummyMentor;
   signedIn: boolean;
   busy: boolean;
   onStart: (mentor: DummyMentor) => void;
+  showcaseLink?: string | null;
 }) {
   return (
     <motion.article
@@ -164,6 +182,14 @@ function MentorMatchCard({
               </span>
             ))}
           </div>
+          {showcaseLink ? (
+            <Link
+              to={showcaseLink}
+              className="mt-2 inline-block text-xs font-medium text-[#626262] underline-offset-2 hover:text-[#243B8F] hover:underline"
+            >
+              View intro & work →
+            </Link>
+          ) : null}
         </div>
       </div>
       <ul className="space-y-1.5 border-t border-black/6 px-5 py-4 sm:px-6">
@@ -201,6 +227,38 @@ function MentorMatchCard({
   );
 }
 
+function searchItemToDummy(item: MentorSearchItem): DummyMentor {
+  const pkg =
+    item.pricingPackages?.find((p) => p.isActive) ?? item.pricingPackages?.[0];
+  const rate = pkg?.priceAmount ? Math.round(pkg.priceAmount / 100) : 400;
+  return {
+    id: item.mentorId,
+    name: item.fullName,
+    photo: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(item.fullName)}`,
+    rating: Number.isFinite(item.rating) ? item.rating : 4.5,
+    reviews: item.totalSessions ?? 0,
+    qualifications: item.headline ? [item.headline] : ["Skill mentor on MentiMentor"],
+    subjects: (item.expertise ?? [])
+      .map((e) => e.subcategoryName || e.subcategoryId || e.categoryName || e.categoryId)
+      .filter(Boolean)
+      .slice(0, 4) as string[],
+    mode: ["online", "offline"],
+    rate,
+    showcase: true,
+  };
+}
+
+function clearNonAcademicFields(): Partial<FindMentorPrefs> {
+  return {
+    primarySkill: null,
+    additionalSkills: [],
+    otherSkillText: "",
+    goals: [],
+    currentLevel: null,
+    learningPreferences: [],
+  };
+}
+
 export function FindMentorFlowPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -209,6 +267,9 @@ export function FindMentorFlowPage() {
     null
   );
   const [startError, setStartError] = useState<string | null>(null);
+  const [liveMentors, setLiveMentors] = useState<DummyMentor[]>([]);
+  const [matchesLoading, setMatchesLoading] = useState(false);
+  const [matchesError, setMatchesError] = useState<string | null>(null);
 
   const [prefs, setPrefs] = useState<FindMentorPrefs>(() => {
     const stored = loadFindMentorPrefs();
@@ -228,9 +289,58 @@ export function FindMentorFlowPage() {
     if (fromUrl && fromUrl !== prefs.step) {
       setPrefs((p) => ({ ...p, step: fromUrl }));
     }
-    // Only react to URL changes (e.g. post-auth return)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
+
+  useEffect(() => {
+    if (prefs.step !== "matches" || prefs.track !== "non-academics") {
+      return;
+    }
+    const category = prefs.fields[0];
+    if (!category || !prefs.primarySkill) return;
+
+    const subcategory =
+      isOtherSubcategory(prefs.primarySkill) && prefs.otherSkillText.trim()
+        ? prefs.otherSkillText.trim()
+        : getNonAcademicSubcategoryLabel(category, prefs.primarySkill) ??
+          prefs.primarySkill;
+
+    let cancelled = false;
+    (async () => {
+      setMatchesLoading(true);
+      setMatchesError(null);
+      try {
+        const { data } = await httpClient.get(endpoints.mentorsSearch, {
+          params: {
+            category,
+            subcategory,
+            matchMode: "online",
+            page: 1,
+            pageSize: 20,
+          },
+        });
+        if (cancelled) return;
+        const normalized = normalizeMentorSearchResponse(data);
+        setLiveMentors(normalized.data.map(searchItemToDummy));
+      } catch (err) {
+        if (!cancelled) {
+          setMatchesError(normalizeApiError(err));
+          setLiveMentors([]);
+        }
+      } finally {
+        if (!cancelled) setMatchesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    prefs.step,
+    prefs.track,
+    prefs.fields,
+    prefs.primarySkill,
+    prefs.otherSkillText,
+  ]);
 
   function update(patch: Partial<FindMentorPrefs>) {
     setPrefs((p) => ({ ...p, ...patch }));
@@ -257,11 +367,38 @@ export function FindMentorFlowPage() {
 
   function goNextFromFields() {
     if (prefs.fields.length === 0) return;
-    if (prefs.track === "academics") {
-      goTo("academic-detail");
-    } else {
-      goTo("mode");
+    if (prefs.track === "non-academics") {
+      goTo("skill");
+      return;
     }
+    goTo("academic-detail");
+  }
+
+  function goNextFromSkill() {
+    if (!prefs.primarySkill) return;
+    if (
+      isOtherSubcategory(prefs.primarySkill) &&
+      !prefs.otherSkillText.trim()
+    ) {
+      return;
+    }
+    goTo("na-goals");
+  }
+
+  function goNextFromGoals() {
+    if (prefs.goals.length < 1) return;
+    goTo("na-level");
+  }
+
+  function goNextFromLevel() {
+    if (!prefs.currentLevel) return;
+    goTo("na-preferences");
+  }
+
+  function goNextFromPreferences() {
+    // Preferences are optional
+    update({ mode: prefs.mode ?? "online" });
+    goTo("matches");
   }
 
   function goNextFromAcademicDetail() {
@@ -319,9 +456,6 @@ export function FindMentorFlowPage() {
     }
   }
 
-  const fieldOptions =
-    prefs.track === "non-academics" ? NON_ACADEMIC_FIELDS : ACADEMIC_FIELDS;
-
   const progress = useMemo(() => {
     const steps = visibleSteps(prefs);
     const i = stepIndex(prefs);
@@ -333,6 +467,9 @@ export function FindMentorFlowPage() {
   }, [prefs]);
 
   const matchedMentors = useMemo(() => {
+    if (prefs.track === "non-academics") {
+      return liveMentors;
+    }
     if (prefs.mode === "online") {
       return DUMMY_MATCHED_MENTORS.filter((m) => m.mode.includes("online"));
     }
@@ -340,11 +477,15 @@ export function FindMentorFlowPage() {
       return DUMMY_MATCHED_MENTORS.filter((m) => m.mode.includes("offline"));
     }
     return DUMMY_MATCHED_MENTORS;
-  }, [prefs.mode]);
+  }, [prefs.mode, prefs.track, liveMentors]);
+
+  const naCategory = getNonAcademicCategory(prefs.fields[0]);
+  const skillReady =
+    !!prefs.primarySkill &&
+    (!isOtherSubcategory(prefs.primarySkill) || !!prefs.otherSkillText.trim());
 
   return (
     <div className="min-h-screen bg-[#F6F7F2] font-[Manrope,sans-serif]">
-      {/* Ambient background */}
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.45]"
         style={{
@@ -427,6 +568,7 @@ export function FindMentorFlowPage() {
                       fieldGrades: {},
                       intent: null,
                       exam: null,
+                      ...clearNonAcademicFields(),
                     });
                   }}
                   className="rounded-3xl bg-white p-6 sm:p-7"
@@ -453,6 +595,7 @@ export function FindMentorFlowPage() {
                       fieldGrades: {},
                       intent: null,
                       exam: null,
+                      ...clearNonAcademicFields(),
                     });
                   }}
                   className="rounded-3xl bg-white p-6 sm:p-7"
@@ -463,10 +606,10 @@ export function FindMentorFlowPage() {
                   >
                     <BookOpen className="h-7 w-7 text-[#DFFF2F]" />
                   </div>
-                  <h2 className="text-xl font-bold text-[#101A5C]">Non-Academics</h2>
+                  <h2 className="text-xl font-bold text-[#101A5C]">Skills & hobbies</h2>
                   <p className="mt-2 text-sm leading-relaxed text-[#626262]">
-                    Music, fitness, coding, art, languages, sports — skills you grow
-                    with a mentor who meets you where you are.
+                    Cooking, dance, music, fitness, investing knowledge, and more —
+                    learn with someone who does it well.
                   </p>
                 </OptionCard>
               </div>
@@ -484,25 +627,71 @@ export function FindMentorFlowPage() {
             </motion.div>
           ) : null}
 
-          {prefs.step === "fields" ? (
+          {prefs.step === "fields" && prefs.track === "non-academics" ? (
             <motion.div
-              key="fields"
+              key="fields-na"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             >
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
-                {prefs.track === "academics"
-                  ? "Which subjects do you want to learn?"
-                  : "What do you want to learn?"}
+                What do you want to get better at?{" "}
+                <span aria-hidden>👀</span>
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Pick something you&apos;re curious about. We&apos;ll help you find
+                someone who knows it.
+              </p>
+
+              <div className="mt-8">
+                <NonAcademicCategoryGrid
+                  selectedId={prefs.fields[0] ?? null}
+                  onSelect={(id) =>
+                    update({
+                      fields: [id],
+                      ...clearNonAcademicFields(),
+                    })
+                  }
+                />
+              </div>
+
+              {naCategory?.disclaimer ? (
+                <p className="mt-4 rounded-2xl bg-white/80 px-4 py-3 text-xs leading-relaxed text-[#626262] ring-1 ring-black/6">
+                  {naCategory.disclaimer}
+                </p>
+              ) : null}
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={prefs.fields.length === 0}
+                  onClick={goNextFromFields}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "fields" && prefs.track === "academics" ? (
+            <motion.div
+              key="fields-ac"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Which subjects do you want to learn?
               </h1>
               <p className="mt-2 text-[#626262]">
                 Pick one or more — you can refine later.
               </p>
 
               <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4">
-                {fieldOptions.map((field) => {
+                {ACADEMIC_FIELDS.map((field) => {
                   const Icon = field.icon;
                   const selected = prefs.fields.includes(field.id);
                   return (
@@ -553,6 +742,176 @@ export function FindMentorFlowPage() {
                   className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
                 >
                   Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "skill" && prefs.fields[0] ? (
+            <motion.div
+              key="skill"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <p className="mb-2 text-sm font-semibold text-[#243B8F]">
+                {naCategory?.label ?? "Skill"}
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                What would you like to learn?
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Choose your main focus. You can add a couple more if you want.
+              </p>
+
+              <div className="mt-8">
+                <SubcategoryPicker
+                  categoryId={prefs.fields[0]}
+                  primarySkill={prefs.primarySkill}
+                  additionalSkills={prefs.additionalSkills}
+                  otherSkillText={prefs.otherSkillText}
+                  onPrimaryChange={(id) =>
+                    update({
+                      primarySkill: id,
+                      additionalSkills: prefs.additionalSkills.filter(
+                        (s) => s !== id
+                      ),
+                      otherSkillText:
+                        id === "other" || prefs.additionalSkills.includes("other")
+                          ? prefs.otherSkillText
+                          : "",
+                    })
+                  }
+                  onToggleAdditional={(id) => {
+                    const on = prefs.additionalSkills.includes(id);
+                    update({
+                      additionalSkills: on
+                        ? prefs.additionalSkills.filter((s) => s !== id)
+                        : [...prefs.additionalSkills, id],
+                    });
+                  }}
+                  onOtherTextChange={(text) => update({ otherSkillText: text })}
+                />
+              </div>
+
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={!skillReady}
+                  onClick={goNextFromSkill}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "na-goals" && prefs.fields[0] ? (
+            <motion.div
+              key="na-goals"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                What are you hoping to do?
+              </h1>
+              <div className="mt-8">
+                <GoalPicker
+                  categoryId={prefs.fields[0]}
+                  selected={prefs.goals}
+                  onChange={(goals) => update({ goals })}
+                />
+              </div>
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={prefs.goals.length < 1}
+                  onClick={goNextFromGoals}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "na-level" ? (
+            <motion.div
+              key="na-level"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                Where are you starting from?
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                No quiz — just so we can match you with the right mentor.
+              </p>
+              <div className="mt-8">
+                <LevelSelector
+                  selected={prefs.currentLevel}
+                  onSelect={(id) => update({ currentLevel: id })}
+                />
+              </div>
+              <div className="mt-8">
+                <Button
+                  type="button"
+                  disabled={!prefs.currentLevel}
+                  onClick={goNextFromLevel}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F] disabled:opacity-40"
+                >
+                  Continue <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {prefs.step === "na-preferences" ? (
+            <motion.div
+              key="na-preferences"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
+                I&apos;d like to learn…
+              </h1>
+              <p className="mt-2 text-[#626262]">
+                Optional — skip if you&apos;re not sure yet.
+              </p>
+              <div className="mt-8">
+                <LearningPreferenceSelector
+                  selected={prefs.learningPreferences}
+                  onChange={(learningPreferences) =>
+                    update({ learningPreferences })
+                  }
+                />
+              </div>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  onClick={goNextFromPreferences}
+                  className="w-full sm:w-auto rounded-full bg-[#101A5C] px-8 font-bold text-white hover:bg-[#243B8F]"
+                >
+                  See mentors <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    update({ learningPreferences: [] });
+                    goNextFromPreferences();
+                  }}
+                  className="w-full sm:w-auto rounded-full border-black/10 bg-white px-6 font-semibold text-[#101A5C]"
+                >
+                  Skip for now
                 </Button>
               </div>
             </motion.div>
@@ -834,10 +1193,6 @@ export function FindMentorFlowPage() {
                     autoComplete="street-address"
                   />
                 </div>
-                <p className="text-xs text-[#626262]">
-                  We&apos;ll save this with your preferences so mentors can be matched
-                  for offline sessions.
-                </p>
               </div>
 
               <div className="mt-8">
@@ -862,48 +1217,129 @@ export function FindMentorFlowPage() {
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             >
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
-                Mentors who fit your needs
+                {prefs.track === "non-academics"
+                  ? "People who can help"
+                  : "Mentors who fit your needs"}
               </h1>
               <p className="mt-2 text-[#626262]">
-                Based on what you shared
-                {prefs.fields.length > 0
-                  ? ` — ${prefs.fields.length} focus area${
-                      prefs.fields.length > 1 ? "s" : ""
-                    }`
-                  : ""}
-                {prefs.mode ? ` · ${prefs.mode}` : ""}
-                {prefs.areaCode ? ` · ${prefs.areaCode}` : ""}.
+                {prefs.track === "non-academics" ? (
+                  <>
+                    Based on{" "}
+                    {naCategory?.label ?? "your skill"}
+                    {prefs.primarySkill
+                      ? ` · ${
+                          getNonAcademicSubcategoryLabel(
+                            prefs.fields[0],
+                            prefs.primarySkill
+                          ) ?? prefs.otherSkillText
+                        }`
+                      : ""}
+                    {prefs.goals.length
+                      ? ` · ${prefs.goals.length} goal${prefs.goals.length > 1 ? "s" : ""}`
+                      : ""}
+                    .
+                  </>
+                ) : (
+                  <>
+                    Based on what you shared
+                    {prefs.fields.length > 0
+                      ? ` — ${prefs.fields.length} focus area${
+                          prefs.fields.length > 1 ? "s" : ""
+                        }`
+                      : ""}
+                    {prefs.mode ? ` · ${prefs.mode}` : ""}
+                    {prefs.areaCode ? ` · ${prefs.areaCode}` : ""}.
+                  </>
+                )}{" "}
                 {signedIn
-                  ? " Pick a mentor — we’ll create your request and take you to Learn."
-                  : " Start learning to sign in, then request a mentor."}
+                  ? "Pick someone — we’ll create your request and take you to Learn."
+                  : "Start learning to sign in, then request a mentor."}
               </p>
 
-              {startError ? (
+              {startError || matchesError ? (
                 <p
                   className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
                   role="alert"
                 >
-                  {startError}
+                  {startError || matchesError}
                 </p>
               ) : null}
 
-              <div className="mt-8 grid gap-5">
-                {matchedMentors.map((mentor, i) => (
-                  <motion.div
-                    key={mentor.id}
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.06 }}
-                  >
-                    <MentorMatchCard
-                      mentor={mentor}
-                      signedIn={signedIn}
-                      busy={submittingMentorId === mentor.id}
-                      onStart={handleStartLearning}
-                    />
-                  </motion.div>
-                ))}
-              </div>
+              {matchesLoading ? (
+                <div className="mt-10 flex items-center justify-center gap-2 text-sm text-[#626262]">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Finding mentors…
+                </div>
+              ) : matchedMentors.length === 0 ? (
+                <div className="mt-8 rounded-3xl bg-white p-8 text-center ring-1 ring-black/6">
+                  <p className="font-semibold text-[#101A5C]">
+                    No mentors yet for this skill
+                  </p>
+                  <p className="mt-2 text-sm text-[#626262]">
+                    Your request can still be created — mentors with matching
+                    expertise will see it when they come online.
+                  </p>
+                  {signedIn ? (
+                    <Button
+                      type="button"
+                      disabled={!!submittingMentorId}
+                      onClick={() =>
+                        handleStartLearning({
+                          id: "open-request",
+                          name: "Open marketplace",
+                          photo: "",
+                          rating: 0,
+                          reviews: 0,
+                          qualifications: [],
+                          subjects: [],
+                          mode: ["online"],
+                          rate: 0,
+                        })
+                      }
+                      className="mt-6 rounded-full bg-[#101A5C] px-8 font-bold text-white"
+                    >
+                      {submittingMentorId
+                        ? "Creating request…"
+                        : "Submit learning request"}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        navigateRequiringAuth(navigate, FIND_MENTOR_MATCHES_PATH, {
+                          authPath: "/signup",
+                        })
+                      }
+                      className="mt-6 rounded-full bg-[#101A5C] px-8 font-bold text-white"
+                    >
+                      Sign in to submit request
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-8 grid gap-5">
+                  {matchedMentors.map((mentor, i) => (
+                    <motion.div
+                      key={mentor.id}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.06 }}
+                    >
+                      <MentorMatchCard
+                        mentor={mentor}
+                        signedIn={signedIn}
+                        busy={submittingMentorId === mentor.id}
+                        onStart={handleStartLearning}
+                        showcaseLink={
+                          prefs.track === "non-academics" || mentor.showcase
+                            ? `/mentors/${mentor.id}/showcase`
+                            : null
+                        }
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+              )}
             </motion.div>
           ) : null}
         </AnimatePresence>

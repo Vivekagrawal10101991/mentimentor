@@ -3,14 +3,11 @@ import {
   BookOpen,
   Brain,
   Code2,
-  Dumbbell,
   FlaskConical,
   Languages,
-  Music,
-  Palette,
   Sigma,
-  Trophy,
 } from "lucide-react";
+import { NON_ACADEMIC_CATEGORIES } from "@/constants/nonAcademicCatalog";
 
 export type FieldOption = {
   id: string;
@@ -28,14 +25,15 @@ export const ACADEMIC_FIELDS: FieldOption[] = [
   { id: "computer-science", label: "Computer Science", icon: Code2, hint: "School CS & coding" },
 ];
 
-export const NON_ACADEMIC_FIELDS: FieldOption[] = [
-  { id: "music", label: "Music", icon: Music, hint: "Vocals & instruments" },
-  { id: "fitness", label: "Fitness", icon: Dumbbell, hint: "Strength & yoga" },
-  { id: "coding", label: "Coding", icon: Code2, hint: "Python to web" },
-  { id: "art", label: "Art & Design", icon: Palette, hint: "Drawing & digital" },
-  { id: "languages", label: "Languages", icon: Languages, hint: "Speak with confidence" },
-  { id: "sports", label: "Sports", icon: Trophy, hint: "Skill & strategy" },
-];
+/** Derived from nonAcademicCatalog — do not duplicate category lists elsewhere. */
+export const NON_ACADEMIC_FIELDS: FieldOption[] = NON_ACADEMIC_CATEGORIES.map(
+  (c) => ({
+    id: c.id,
+    label: c.label,
+    icon: c.icon,
+    hint: c.hint,
+  })
+);
 
 export const GRADE_OPTIONS = [
   { id: "class-6-8", label: "Class 6–8" },
@@ -65,9 +63,11 @@ export type DummyMentor = {
   subjects: string[];
   mode: ("online" | "offline")[];
   rate: number;
+  /** When set, card can deep-link to showcase */
+  showcase?: boolean;
 };
 
-/** Placeholder mentors shown after the guest quiz — replace with API later. */
+/** Placeholder mentors for academic matches when live search is empty. */
 export const DUMMY_MATCHED_MENTORS: DummyMentor[] = [
   {
     id: "demo-mentor-anita",
@@ -132,5 +132,6 @@ export const DUMMY_MATCHED_MENTORS: DummyMentor[] = [
     subjects: ["Music", "Guitar"],
     mode: ["online", "offline"],
     rate: 400,
+    showcase: true,
   },
 ];

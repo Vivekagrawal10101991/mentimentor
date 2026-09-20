@@ -147,6 +147,38 @@ public class Mentor {
     @Column(name = "profile_completeness_percent", nullable = false)
     private int profileCompletenessPercent = 0;
 
+    /** Relative storage key under media root (never a client-supplied path). */
+    @Column(name = "intro_video_storage_key", length = 512)
+    private String introVideoStorageKey;
+
+    @Column(name = "intro_video_content_type", length = 128)
+    private String introVideoContentType;
+
+    @Column(name = "intro_video_original_filename", length = 255)
+    private String introVideoOriginalFilename;
+
+    @Column(name = "intro_video_size_bytes")
+    private Long introVideoSizeBytes;
+
+    @Column(name = "intro_video_uploaded_at")
+    private Instant introVideoUploadedAt;
+
+    /** Optional resume/CV file for non-academic (and reusable) mentors. */
+    @Column(name = "resume_storage_key", length = 512)
+    private String resumeStorageKey;
+
+    @Column(name = "resume_content_type", length = 128)
+    private String resumeContentType;
+
+    @Column(name = "resume_original_filename", length = 255)
+    private String resumeOriginalFilename;
+
+    @Column(name = "resume_size_bytes")
+    private Long resumeSizeBytes;
+
+    @Column(name = "resume_uploaded_at")
+    private Instant resumeUploadedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -453,5 +485,85 @@ public class Mentor {
 
     public void setProfileCompletenessPercent(int profileCompletenessPercent) {
         this.profileCompletenessPercent = profileCompletenessPercent;
+    }
+
+    public String getIntroVideoStorageKey() {
+        return introVideoStorageKey;
+    }
+
+    public void setIntroVideoStorageKey(String introVideoStorageKey) {
+        this.introVideoStorageKey = introVideoStorageKey;
+    }
+
+    public String getIntroVideoContentType() {
+        return introVideoContentType;
+    }
+
+    public void setIntroVideoContentType(String introVideoContentType) {
+        this.introVideoContentType = introVideoContentType;
+    }
+
+    public String getIntroVideoOriginalFilename() {
+        return introVideoOriginalFilename;
+    }
+
+    public void setIntroVideoOriginalFilename(String introVideoOriginalFilename) {
+        this.introVideoOriginalFilename = introVideoOriginalFilename;
+    }
+
+    public Long getIntroVideoSizeBytes() {
+        return introVideoSizeBytes;
+    }
+
+    public void setIntroVideoSizeBytes(Long introVideoSizeBytes) {
+        this.introVideoSizeBytes = introVideoSizeBytes;
+    }
+
+    public Instant getIntroVideoUploadedAt() {
+        return introVideoUploadedAt;
+    }
+
+    public void setIntroVideoUploadedAt(Instant introVideoUploadedAt) {
+        this.introVideoUploadedAt = introVideoUploadedAt;
+    }
+
+    public String getResumeStorageKey() {
+        return resumeStorageKey;
+    }
+
+    public void setResumeStorageKey(String resumeStorageKey) {
+        this.resumeStorageKey = resumeStorageKey;
+    }
+
+    public String getResumeContentType() {
+        return resumeContentType;
+    }
+
+    public void setResumeContentType(String resumeContentType) {
+        this.resumeContentType = resumeContentType;
+    }
+
+    public String getResumeOriginalFilename() {
+        return resumeOriginalFilename;
+    }
+
+    public void setResumeOriginalFilename(String resumeOriginalFilename) {
+        this.resumeOriginalFilename = resumeOriginalFilename;
+    }
+
+    public Long getResumeSizeBytes() {
+        return resumeSizeBytes;
+    }
+
+    public void setResumeSizeBytes(Long resumeSizeBytes) {
+        this.resumeSizeBytes = resumeSizeBytes;
+    }
+
+    public Instant getResumeUploadedAt() {
+        return resumeUploadedAt;
+    }
+
+    public void setResumeUploadedAt(Instant resumeUploadedAt) {
+        this.resumeUploadedAt = resumeUploadedAt;
     }
 }

@@ -28,6 +28,8 @@ public record MentorDetailData(
         BigDecimal knowledgeRating,
         BigDecimal pedagogyRating,
         String whyThisMentor,
-        String teachingMode
+        String teachingMode,
+        boolean nonAcademicTrack,
+        boolean hasShowcase
 ) {
 }

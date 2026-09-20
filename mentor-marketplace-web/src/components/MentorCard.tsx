@@ -5,6 +5,7 @@ import {
   formatLocation,
   initialsFromName,
 } from "@/lib/mentorDisplay";
+import { isNonAcademicOnlyFromCategories } from "@/lib/mentorCategories";
 
 interface MentorCardProps {
   mentor: MentorSearchItem;
@@ -32,6 +33,9 @@ export function MentorCard({ mentor }: MentorCardProps) {
   const rating = Number(mentor.rating);
   const ratingLabel = Number.isFinite(rating) ? rating.toFixed(1) : "—";
   const initials = initialsFromName(mentor.fullName);
+  const showShowcase = isNonAcademicOnlyFromCategories(
+    mentor.expertise.map((e) => e.categoryId || e.categoryName || "")
+  );
 
   return (
     <article className="group card-surface-interactive flex flex-col p-5 sm:p-6">
@@ -54,12 +58,22 @@ export function MentorCard({ mentor }: MentorCardProps) {
                 </p>
               ) : null}
             </div>
-            <Link
-              to={`/mentors/${mentor.mentorId}/book`}
-              className="btn-primary shrink-0 px-4 py-2.5 text-xs sm:text-sm"
-            >
-              Book
-            </Link>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <Link
+                to={`/mentors/${mentor.mentorId}/book`}
+                className="btn-primary px-4 py-2.5 text-xs sm:text-sm"
+              >
+                Book
+              </Link>
+              {showShowcase ? (
+                <Link
+                  to={`/mentors/${mentor.mentorId}/showcase`}
+                  className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
+                >
+                  View intro & work →
+                </Link>
+              ) : null}
+            </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">

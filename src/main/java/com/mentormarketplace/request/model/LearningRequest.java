@@ -52,6 +52,28 @@ public class LearningRequest {
     @Column(name = "offline_venue_type", length = 32)
     private String offlineVenueType;
 
+    /** academic | non-academic */
+    @Column(name = "request_track", length = 32)
+    private String requestTrack;
+
+    /** Comma-separated goal ids for non-academic requests. */
+    @Column(name = "goals", length = 512)
+    private String goals;
+
+    @Column(name = "current_level", length = 64)
+    private String currentLevel;
+
+    /** Comma-separated learning preference ids. */
+    @Column(name = "learning_preferences", length = 512)
+    private String learningPreferences;
+
+    /** Comma-separated additional skill labels. */
+    @Column(name = "additional_skills", length = 512)
+    private String additionalSkills;
+
+    @Column(name = "other_description", length = 512)
+    private String otherDescription;
+
     @Column(nullable = false, length = 24)
     private String status;
 
@@ -86,6 +108,18 @@ public class LearningRequest {
     public void setLocationPreference(String locationPreference) { this.locationPreference = locationPreference; }
     public String getOfflineVenueType() { return offlineVenueType; }
     public void setOfflineVenueType(String offlineVenueType) { this.offlineVenueType = offlineVenueType; }
+    public String getRequestTrack() { return requestTrack; }
+    public void setRequestTrack(String requestTrack) { this.requestTrack = requestTrack; }
+    public String getGoals() { return goals; }
+    public void setGoals(String goals) { this.goals = goals; }
+    public String getCurrentLevel() { return currentLevel; }
+    public void setCurrentLevel(String currentLevel) { this.currentLevel = currentLevel; }
+    public String getLearningPreferences() { return learningPreferences; }
+    public void setLearningPreferences(String learningPreferences) { this.learningPreferences = learningPreferences; }
+    public String getAdditionalSkills() { return additionalSkills; }
+    public void setAdditionalSkills(String additionalSkills) { this.additionalSkills = additionalSkills; }
+    public String getOtherDescription() { return otherDescription; }
+    public void setOtherDescription(String otherDescription) { this.otherDescription = otherDescription; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public Instant getConfirmationExpiresAt() { return confirmationExpiresAt; }

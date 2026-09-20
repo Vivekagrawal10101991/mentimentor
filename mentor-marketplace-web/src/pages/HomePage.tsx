@@ -135,6 +135,7 @@ export function HomePage() {
                 <AuthNavLink
                   key={link.label}
                   to={link.to}
+                  authPath="/login"
                   className="text-sm font-medium text-gray-600 hover:text-[#243B8F] transition-colors"
                 >
                   {link.label}
@@ -184,6 +185,7 @@ export function HomePage() {
                 <AuthNavLink
                   key={link.label}
                   to={link.to}
+                  authPath="/login"
                   className="block text-sm font-medium text-gray-700 py-1"
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -204,7 +206,7 @@ export function HomePage() {
               <FindMentorLink className="w-full text-center px-5 py-3 bg-[#DFFF2F] text-[#101A5C] font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
                 Find My Mentor
               </FindMentorLink>
-              <AuthNavLink to="/profiles/mentor" authPath="/signup" className="w-full text-center px-5 py-3 bg-[#101A5C] text-white font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
+              <AuthNavLink to="/profiles/mentor" authPath="/login" className="w-full text-center px-5 py-3 bg-[#101A5C] text-white font-bold rounded-full text-sm" onClick={() => setMobileMenuOpen(false)}>
                 Become a Mentor
               </AuthNavLink>
             </div>
@@ -244,7 +246,7 @@ export function HomePage() {
                   className="inline-flex items-center gap-2 px-8 py-4 bg-[#DFFF2F] text-[#101A5C] font-bold text-base rounded-full hover:bg-[#d4f520] transition-all hover:gap-3 shadow-lg shadow-black/20">
                   Find Your Mentor <ArrowRight className="w-5 h-5" />
                 </FindMentorLink>
-                <AuthNavLink to="/profiles/mentor" authPath="/signup"
+                <AuthNavLink to="/profiles/mentor" authPath="/login"
                   className="inline-flex items-center gap-2 px-8 py-4 bg-[#101A5C] text-white font-bold text-base rounded-full hover:bg-black transition-all">
                   Become a Mentor <ArrowUpRight className="w-5 h-5" />
                 </AuthNavLink>
@@ -723,7 +725,7 @@ export function HomePage() {
                 className="inline-flex items-center gap-2 px-10 py-4 bg-[#DFFF2F] text-[#101A5C] font-extrabold text-base rounded-full hover:bg-[#d4f520] transition-all shadow-xl shadow-black/30">
                 Find Your Mentor <ArrowRight className="w-5 h-5" />
               </FindMentorLink>
-              <AuthNavLink to="/profiles/mentor" authPath="/signup"
+              <AuthNavLink to="/profiles/mentor" authPath="/login"
                 className="inline-flex items-center gap-2 px-10 py-4 bg-[#101A5C] text-white font-bold text-base rounded-full hover:bg-black transition-all">
                 Become a Mentor <ArrowUpRight className="w-5 h-5" />
               </AuthNavLink>

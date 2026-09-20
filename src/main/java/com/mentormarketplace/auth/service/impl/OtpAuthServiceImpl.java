@@ -15,7 +15,6 @@ import com.mentormarketplace.common.exception.OtpRetryLimitExceededException;
 import com.mentormarketplace.config.AdminProperties;
 import com.mentormarketplace.config.JwtProperties;
 import com.mentormarketplace.config.OtpProperties;
-import com.mentormarketplace.notification.SignInNotifier;
 import com.mentormarketplace.user.model.AccountRole;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
@@ -45,7 +44,6 @@ public class OtpAuthServiceImpl implements OtpAuthService {
     private final JwtProperties jwtProperties;
     private final OtpSmsSender otpSmsSender;
     private final AdminProperties adminProperties;
-    private final SignInNotifier signInNotifier;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -56,8 +54,7 @@ public class OtpAuthServiceImpl implements OtpAuthService {
             JwtTokenService jwtTokenService,
             JwtProperties jwtProperties,
             OtpSmsSender otpSmsSender,
-            AdminProperties adminProperties,
-            SignInNotifier signInNotifier
+            AdminProperties adminProperties
     ) {
         this.otpRedisRepository = otpRedisRepository;
         this.userRepository = userRepository;
@@ -66,7 +63,6 @@ public class OtpAuthServiceImpl implements OtpAuthService {
         this.jwtProperties = jwtProperties;
         this.otpSmsSender = otpSmsSender;
         this.adminProperties = adminProperties;
-        this.signInNotifier = signInNotifier;
     }
 
     @Override
@@ -169,8 +165,6 @@ public class OtpAuthServiceImpl implements OtpAuthService {
             user = userRepository.save(user);
         }
         user = applyAdminBootstrapIfNeeded(user, meta.countryCode(), meta.phoneNumber());
-
-        signInNotifier.notifyUserSignedIn(user);
 
         String accessToken = jwtTokenService.createAccessToken(user.getId(), user.getRoles());
         String refreshToken = jwtTokenService.createRefreshToken(user.getId());

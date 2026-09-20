@@ -17,6 +17,7 @@ import { MobileHeader } from "@/components/ui/mobile-header";
 import { TrustBadge } from "@/components/ui/trust-badge";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
+import { isNonAcademicOnlyFromCategories } from "@/lib/mentorCategories";
 import {
   formatLocation,
   initialsFromName,
@@ -405,16 +406,32 @@ export function SearchPage() {
                 <Clock className="h-4 w-4 shrink-0" />
                 <span className="line-clamp-1">{availabilityLabel(mentor)}</span>
               </span>
-              <Button
-                size="sm"
-                className="bg-indigo-600 text-white hover:bg-indigo-700"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(`/mentors/${mentor.mentorId}/book`);
-                }}
-              >
-                Book now
-              </Button>
+              <div className="flex items-center gap-2">
+                {isNonAcademicOnlyFromCategories(
+                  mentor.expertise.map((e) => e.categoryId || e.categoryName || "")
+                ) ? (
+                  <button
+                    type="button"
+                    className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/mentors/${mentor.mentorId}/showcase`);
+                    }}
+                  >
+                    View intro & work →
+                  </button>
+                ) : null}
+                <Button
+                  size="sm"
+                  className="bg-indigo-600 text-white hover:bg-indigo-700"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/mentors/${mentor.mentorId}/book`);
+                  }}
+                >
+                  Book now
+                </Button>
+              </div>
             </div>
           </motion.div>
         ))}

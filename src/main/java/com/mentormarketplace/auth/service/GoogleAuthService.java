@@ -10,7 +10,6 @@ import com.mentormarketplace.auth.dto.VerifyOtpContractResponse;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.config.GoogleOAuthProperties;
 import com.mentormarketplace.config.JwtProperties;
-import com.mentormarketplace.notification.SignInNotifier;
 import com.mentormarketplace.user.model.AccountRole;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
@@ -34,20 +33,17 @@ public class GoogleAuthService {
     private final UserRepository userRepository;
     private final JwtTokenService jwtTokenService;
     private final JwtProperties jwtProperties;
-    private final SignInNotifier signInNotifier;
 
     public GoogleAuthService(
             GoogleOAuthProperties googleOAuthProperties,
             UserRepository userRepository,
             JwtTokenService jwtTokenService,
-            JwtProperties jwtProperties,
-            SignInNotifier signInNotifier
+            JwtProperties jwtProperties
     ) {
         this.googleOAuthProperties = googleOAuthProperties;
         this.userRepository = userRepository;
         this.jwtTokenService = jwtTokenService;
         this.jwtProperties = jwtProperties;
-        this.signInNotifier = signInNotifier;
     }
 
     public VerifyOtpContractResponse signIn(String credential) {
@@ -104,8 +100,6 @@ public class GoogleAuthService {
         if (dirty) {
             user = userRepository.save(user);
         }
-
-        signInNotifier.notifyUserSignedIn(user);
 
         String accessToken = jwtTokenService.createAccessToken(user.getId(), user.getRoles());
         String refreshToken = jwtTokenService.createRefreshToken(user.getId());

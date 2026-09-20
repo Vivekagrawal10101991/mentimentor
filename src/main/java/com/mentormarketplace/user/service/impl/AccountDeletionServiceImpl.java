@@ -5,10 +5,13 @@ import com.mentormarketplace.booking.model.Payment;
 import com.mentormarketplace.booking.repository.BookingRepository;
 import com.mentormarketplace.booking.repository.PaymentRepository;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
+import com.mentormarketplace.media.MediaStorage;
 import com.mentormarketplace.mentor.availability.repository.MentorAvailabilityRedisRepository;
 import com.mentormarketplace.mentor.availability.repository.MentorAvailabilitySnapshotRepository;
 import com.mentormarketplace.mentor.model.Mentor;
+import com.mentormarketplace.mentor.model.MentorWorkItem;
 import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.mentor.repository.MentorWorkItemRepository;
 import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.payment.repository.PaymentTransactionRepository;
 import com.mentormarketplace.payment.repository.RefundRepository;
@@ -46,8 +49,10 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final RefundRepository refundRepository;
     private final MentorRepository mentorRepository;
+    private final MentorWorkItemRepository mentorWorkItemRepository;
     private final MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository;
     private final MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository;
+    private final MediaStorage mediaStorage;
 
     public AccountDeletionServiceImpl(
             EntityManager entityManager,
@@ -61,8 +66,10 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
             PaymentTransactionRepository paymentTransactionRepository,
             RefundRepository refundRepository,
             MentorRepository mentorRepository,
+            MentorWorkItemRepository mentorWorkItemRepository,
             MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository,
-            MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository
+            MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository,
+            MediaStorage mediaStorage
     ) {
         this.entityManager = entityManager;
         this.userRepository = userRepository;
@@ -75,8 +82,10 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.refundRepository = refundRepository;
         this.mentorRepository = mentorRepository;
+        this.mentorWorkItemRepository = mentorWorkItemRepository;
         this.mentorAvailabilitySnapshotRepository = mentorAvailabilitySnapshotRepository;
         this.mentorAvailabilityRedisRepository = mentorAvailabilityRedisRepository;
+        this.mediaStorage = mediaStorage;
     }
 
     @Override
@@ -107,17 +116,47 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         userProfileRepository.deleteByUser_Id(userId);
 
         if (mentor != null) {
-            mentorAvailabilitySnapshotRepository.deleteByMentorId(mentor.getId());
-            try {
-                mentorAvailabilityRedisRepository.upsertLiveStatus(mentor.getId(), false, null, null, null);
-            } catch (Exception e) {
-                log.warn("Failed to clear Redis availability for mentor {}: {}", mentor.getId(), e.getMessage());
-            }
-            mentorRepository.delete(mentor);
+            deleteMentorEvidenceAndProfile(mentor);
         }
 
         userRepository.delete(user);
         log.info("Deleted account for user {}", userId);
+    }
+
+    /** Work samples / media must go before mentor_profiles (FK from mentor_work_items). */
+    private void deleteMentorEvidenceAndProfile(Mentor mentor) {
+        UUID mentorId = mentor.getId();
+
+        List<MentorWorkItem> workItems =
+                mentorWorkItemRepository.findByMentorIdOrderByDisplayOrderAscCreatedAtAsc(mentorId);
+        for (MentorWorkItem item : workItems) {
+            safeDeleteMedia(item.getStorageKey());
+        }
+        mentorWorkItemRepository.deleteByMentorId(mentorId);
+        entityManager.flush();
+
+        safeDeleteMedia(mentor.getIntroVideoStorageKey());
+        safeDeleteMedia(mentor.getResumeStorageKey());
+
+        mentorAvailabilitySnapshotRepository.deleteByMentorId(mentorId);
+        try {
+            mentorAvailabilityRedisRepository.upsertLiveStatus(mentorId, false, null, null, null);
+        } catch (Exception e) {
+            log.warn("Failed to clear Redis availability for mentor {}: {}", mentorId, e.getMessage());
+        }
+
+        mentorRepository.delete(mentor);
+    }
+
+    private void safeDeleteMedia(String storageKey) {
+        if (storageKey == null || storageKey.isBlank()) {
+            return;
+        }
+        try {
+            mediaStorage.delete(storageKey);
+        } catch (Exception e) {
+            log.warn("Failed to delete media {}: {}", storageKey, e.getMessage());
+        }
     }
 
     private boolean tableExists(String tableName) {
