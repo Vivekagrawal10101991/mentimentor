@@ -15,6 +15,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByPaymentReference(String paymentReference);
 
+    Optional<Payment> findByProviderOrderId(String providerOrderId);
+
     Page<Payment> findByBookingMenteeId(UUID menteeId, Pageable pageable);
 
     List<Payment> findByBooking_IdIn(Collection<UUID> bookingIds);

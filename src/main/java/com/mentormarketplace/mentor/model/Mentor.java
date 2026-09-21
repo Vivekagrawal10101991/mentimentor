@@ -107,6 +107,38 @@ public class Mentor {
     @Column(name = "aadhaar_last4", length = 4)
     private String aadhaarLast4;
 
+    /** Full PAN for admin KYC review only — never returned on public mentor APIs. */
+    @Column(name = "pan_number", length = 16)
+    private String panNumber;
+
+    /** Full Aadhaar for admin KYC review only — never returned on public mentor APIs. */
+    @Column(name = "aadhaar_number", length = 16)
+    private String aadhaarNumber;
+
+    @Column(name = "pan_document_storage_key", length = 512)
+    private String panDocumentStorageKey;
+
+    @Column(name = "pan_document_content_type", length = 128)
+    private String panDocumentContentType;
+
+    @Column(name = "pan_document_original_filename", length = 255)
+    private String panDocumentOriginalFilename;
+
+    @Column(name = "pan_document_size_bytes")
+    private Long panDocumentSizeBytes;
+
+    @Column(name = "aadhaar_document_storage_key", length = 512)
+    private String aadhaarDocumentStorageKey;
+
+    @Column(name = "aadhaar_document_content_type", length = 128)
+    private String aadhaarDocumentContentType;
+
+    @Column(name = "aadhaar_document_original_filename", length = 255)
+    private String aadhaarDocumentOriginalFilename;
+
+    @Column(name = "aadhaar_document_size_bytes")
+    private Long aadhaarDocumentSizeBytes;
+
     @Column(name = "highest_qualification", length = 128)
     private String highestQualification;
 
@@ -381,6 +413,86 @@ public class Mentor {
 
     public void setAadhaarLast4(String aadhaarLast4) {
         this.aadhaarLast4 = aadhaarLast4;
+    }
+
+    public String getPanNumber() {
+        return panNumber;
+    }
+
+    public void setPanNumber(String panNumber) {
+        this.panNumber = panNumber;
+    }
+
+    public String getAadhaarNumber() {
+        return aadhaarNumber;
+    }
+
+    public void setAadhaarNumber(String aadhaarNumber) {
+        this.aadhaarNumber = aadhaarNumber;
+    }
+
+    public String getPanDocumentStorageKey() {
+        return panDocumentStorageKey;
+    }
+
+    public void setPanDocumentStorageKey(String panDocumentStorageKey) {
+        this.panDocumentStorageKey = panDocumentStorageKey;
+    }
+
+    public String getPanDocumentContentType() {
+        return panDocumentContentType;
+    }
+
+    public void setPanDocumentContentType(String panDocumentContentType) {
+        this.panDocumentContentType = panDocumentContentType;
+    }
+
+    public String getPanDocumentOriginalFilename() {
+        return panDocumentOriginalFilename;
+    }
+
+    public void setPanDocumentOriginalFilename(String panDocumentOriginalFilename) {
+        this.panDocumentOriginalFilename = panDocumentOriginalFilename;
+    }
+
+    public Long getPanDocumentSizeBytes() {
+        return panDocumentSizeBytes;
+    }
+
+    public void setPanDocumentSizeBytes(Long panDocumentSizeBytes) {
+        this.panDocumentSizeBytes = panDocumentSizeBytes;
+    }
+
+    public String getAadhaarDocumentStorageKey() {
+        return aadhaarDocumentStorageKey;
+    }
+
+    public void setAadhaarDocumentStorageKey(String aadhaarDocumentStorageKey) {
+        this.aadhaarDocumentStorageKey = aadhaarDocumentStorageKey;
+    }
+
+    public String getAadhaarDocumentContentType() {
+        return aadhaarDocumentContentType;
+    }
+
+    public void setAadhaarDocumentContentType(String aadhaarDocumentContentType) {
+        this.aadhaarDocumentContentType = aadhaarDocumentContentType;
+    }
+
+    public String getAadhaarDocumentOriginalFilename() {
+        return aadhaarDocumentOriginalFilename;
+    }
+
+    public void setAadhaarDocumentOriginalFilename(String aadhaarDocumentOriginalFilename) {
+        this.aadhaarDocumentOriginalFilename = aadhaarDocumentOriginalFilename;
+    }
+
+    public Long getAadhaarDocumentSizeBytes() {
+        return aadhaarDocumentSizeBytes;
+    }
+
+    public void setAadhaarDocumentSizeBytes(Long aadhaarDocumentSizeBytes) {
+        this.aadhaarDocumentSizeBytes = aadhaarDocumentSizeBytes;
     }
 
     public String getHighestQualification() {

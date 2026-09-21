@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { motion } from "motion/react";
 import { Logo } from "@/components/Logo";
+import { LearningPackagePicker } from "@/components/learning/LearningPackagePicker";
 import { normalizeApiError } from "@/lib/apiError";
+import { formatInrRupees } from "@/lib/money";
+import { navigateBack } from "@/lib/navigateBack";
 import { apiBaseUrl } from "@/config/env";
 import { endpoints, httpClient } from "@/services/api";
+import type { PublicLearningPackage } from "@/types";
 import { ArrowLeft, FileText, Loader2, X } from "lucide-react";
 
 type ShowcaseWorkItem = {
@@ -30,6 +34,7 @@ type ShowcaseData = {
   resumePath?: string | null;
   teachingMode?: string | null;
   city?: string | null;
+  learningPackages?: PublicLearningPackage[];
 };
 
 function mediaUrl(path: string | null | undefined): string | null {
@@ -41,11 +46,17 @@ function mediaUrl(path: string | null | undefined): string | null {
 export function MentorShowcasePage() {
   const { mentorId } = useParams<{ mentorId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [data, setData] = useState<ShowcaseData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [workUrls, setWorkUrls] = useState<Record<string, string>>({});
+  const [packages, setPackages] = useState<PublicLearningPackage[]>([]);
+
+  function goBack() {
+    navigateBack(navigate, { fallback: "/", locationKey: location.key });
+  }
 
   useEffect(() => {
     if (!mentorId) return;
@@ -60,6 +71,19 @@ export function MentorShowcasePage() {
         );
         if (cancelled) return;
         setData(showcase);
+        const embedded = showcase.learningPackages ?? [];
+        if (embedded.length > 0) {
+          setPackages(embedded);
+        } else {
+          try {
+            const { data: pkgRes } = await httpClient.get<{ data: PublicLearningPackage[] }>(
+              endpoints.mentorLearningPackages(mentorId)
+            );
+            if (!cancelled) setPackages(pkgRes.data ?? []);
+          } catch {
+            if (!cancelled) setPackages([]);
+          }
+        }
 
         const urls: Record<string, string> = {};
         for (const item of showcase.workItems ?? []) {
@@ -116,7 +140,7 @@ export function MentorShowcasePage() {
           <p className="text-sm text-rose-800 mb-4">{error || "Showcase unavailable."}</p>
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             className="inline-flex h-10 items-center justify-center rounded-xl border-2 border-gray-300 bg-white px-4 text-sm font-medium text-gray-900 hover:bg-gray-50"
           >
             Go back
@@ -132,7 +156,7 @@ export function MentorShowcasePage() {
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-stone-200/60"
             aria-label="Back"
           >
@@ -296,6 +320,26 @@ export function MentorShowcasePage() {
               View {data.resumeFilename || "resume"}
             </a>
           </section>
+        ) : null}
+
+        {packages.length > 0 ? (
+          <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-2xl border border-stone-200 bg-white px-5 py-6 space-y-4"
+          >
+            <LearningPackagePicker
+              title="Learn with me"
+              subtitle="Choose how deeply you want to learn."
+              packages={packages}
+              onSelect={(pkg) =>
+                navigate(`/mentors/${data.mentorId}/book?packageType=${pkg.packageType}`)
+              }
+            />
+            <p className="text-center text-xs text-stone-500">
+              From {formatInrRupees(Math.min(...packages.map((p) => p.learnerPaidAmount)))}
+            </p>
+          </motion.section>
         ) : null}
 
         <section className="rounded-2xl border border-stone-200 bg-white px-5 py-6 text-center space-y-3">

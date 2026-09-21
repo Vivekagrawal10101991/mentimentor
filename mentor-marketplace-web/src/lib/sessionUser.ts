@@ -2,6 +2,16 @@ const USER_ID_KEY = "mm_user_id";
 const ACCESS_TOKEN_KEY = "mm_access_token";
 const ROLES_KEY = "mm_roles";
 
+/** All client session keys (auth + flow prefs). Cleared on logout. */
+const SESSION_KEYS = [
+  ACCESS_TOKEN_KEY,
+  USER_ID_KEY,
+  ROLES_KEY,
+  "mm_post_auth_return",
+  "mm_find_mentor_prefs",
+  "mm_find_mentor_rematch_request_id",
+] as const;
+
 export function getStoredUserId(): string | null {
   try {
     return sessionStorage.getItem(USER_ID_KEY);
@@ -36,9 +46,20 @@ export function setStoredAccessToken(token: string): void {
 
 export function clearStoredSession(): void {
   try {
-    sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-    sessionStorage.removeItem(USER_ID_KEY);
-    sessionStorage.removeItem(ROLES_KEY);
+    for (const key of SESSION_KEYS) {
+      sessionStorage.removeItem(key);
+    }
+    // Drop any other mm_* leftovers so logout never keeps prior-user flow state.
+    const toRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith("mm_")) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      sessionStorage.removeItem(key);
+    }
   } catch {
     /* ignore */
   }

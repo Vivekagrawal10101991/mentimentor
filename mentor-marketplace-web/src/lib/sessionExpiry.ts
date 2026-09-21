@@ -1,4 +1,8 @@
-import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
+import {
+  clearStoredSession,
+  getStoredAccessToken,
+  getStoredRoles,
+} from "@/lib/sessionUser";
 import { setPostAuthReturn } from "@/lib/postAuthRedirect";
 
 /**
@@ -31,6 +35,11 @@ export function isAccessTokenExpired(token?: string | null): boolean {
   return Date.now() >= (exp - 15) * 1000;
 }
 
+export function hasPortalAdminRole(roles?: string[]): boolean {
+  const list = roles ?? getStoredRoles();
+  return list.some((r) => r === "admin" || r === "super_admin");
+}
+
 function isAuthRoute(pathname: string): boolean {
   return (
     pathname === "/login" ||
@@ -46,6 +55,7 @@ let redirectInFlight = false;
 /**
  * Clear the session and send the user to sign-in, preserving the current page.
  * Safe to call from axios interceptors (no React router required).
+ * Portal admins return to `/admin/login` so member OTP login is not mixed in.
  */
 export function redirectToSignInForExpiredSession(options?: {
   /** Override return path; defaults to current location. */
@@ -55,6 +65,9 @@ export function redirectToSignInForExpiredSession(options?: {
 
   const pathname = window.location.pathname;
   const search = window.location.search;
+  const portalSession =
+    hasPortalAdminRole() || pathname.startsWith("/admin");
+
   if (isAuthRoute(pathname)) {
     clearStoredSession();
     return;
@@ -63,8 +76,19 @@ export function redirectToSignInForExpiredSession(options?: {
   if (redirectInFlight) return;
   redirectInFlight = true;
 
-  const returnTo = options?.returnTo ?? (`${pathname}${search}` || "/");
+  // Parenthesize: esbuild rejects mixing ?? and ||.
+  const returnTo =
+    options?.returnTo ??
+    (portalSession
+      ? "/admin/kyc"
+      : (pathname + search).length > 0
+        ? pathname + search
+        : "/");
   clearStoredSession();
+  if (portalSession) {
+    window.location.assign("/admin/login");
+    return;
+  }
   setPostAuthReturn(returnTo);
   window.location.assign(`/login?next=${encodeURIComponent(returnTo)}`);
 }

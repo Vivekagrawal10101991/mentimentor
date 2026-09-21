@@ -1,0 +1,11 @@
+<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <!-- pin (left i): navy dot + stem with short base curve -->
+  <circle cx="38" cy="28" r="16" fill="#101A5C"/>
+  <path d="M38 44 L38 96 Q38 106 50 106 Q62 104 74 106"
+        fill="none" stroke="#101A5C" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- dotted i (right): lime dot + stem -->
+  <circle cx="96" cy="34" r="14" fill="#DFFF2F" stroke="#101A5C" stroke-width="5"/>
+  <path d="M96 50 L96 106"
+        fill="none" stroke="#101A5C" stroke-width="12" stroke-linecap="round"/>
+</svg>

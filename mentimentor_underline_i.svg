@@ -1,0 +1,15 @@
+<svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" font-family="'Baloo 2',sans-serif">
+  <!-- big pin in front; its base curves gently under "ment" and stops just short of the i's foot (not connected) -->
+  <path d="M60,80 L60,165 Q60,180 80,180 Q195,171 308,179"
+        fill="none" stroke="#101A5C" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="60" cy="55" r="25" fill="#101A5C"/>
+
+  <text x="110" y="158" font-size="92" font-weight="700" fill="#101A5C">ment</text>
+
+  <!-- the i: its own separate stem + dot, not touching the underline -->
+  <path d="M344,120 L344,180" fill="none" stroke="#101A5C" stroke-width="11" stroke-linecap="round"/>
+  <circle cx="344" cy="104" r="12" fill="#DFFF2F" stroke="#101A5C" stroke-width="4"/>
+
+  <rect x="371" y="82" width="333" height="98" rx="18" fill="#DFFF2F"/>
+  <text x="385" y="158" font-size="92" font-weight="700" fill="#101A5C">mentor</text>
+</svg>

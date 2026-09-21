@@ -37,10 +37,30 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
 
   payment:
-    platform-fee-percent: ${PLATFORM_FEE_PERCENT:20.0}
+    # Single source of default platform commission (15%). Packages may override via LEARNING_PACKAGE_COMMISSION_PERCENT.
+    platform-fee-percent: ${DEFAULT_PLATFORM_COMMISSION_PERCENT:${PLATFORM_FEE_PERCENT:15.0}}
+
+  cashfree:
+    enabled: ${CASHFREE_ENABLED:true}
+    env: ${CASHFREE_ENV:sandbox}
+    app-id: ${CASHFREE_APP_ID:}
+    secret-key: ${CASHFREE_SECRET_KEY:}
+    api-version: ${CASHFREE_API_VERSION:2026-01-01}
+    webhook-secret: ${CASHFREE_WEBHOOK_SECRET:}
+    return-url: ${CASHFREE_RETURN_URL:http://localhost:5173/payment/callback}
+
+  # Learning package marketplace economics (commission on ORIGINAL base package value).
+  learning-package:
+    platform-commission-percent: ${LEARNING_PACKAGE_COMMISSION_PERCENT:${DEFAULT_PLATFORM_COMMISSION_PERCENT:15.0}}
 
   availability:
     sync-interval-ms: ${AVAILABILITY_SYNC_INTERVAL_MS:60000}
+
+  # Online class join window (Google Meet opens through the session page).
+  session:
+    join-early-minutes: ${SESSION_JOIN_EARLY_MINUTES:10}
+    join-late-minutes: ${SESSION_JOIN_LATE_MINUTES:30}
+    default-duration-minutes: ${SESSION_DEFAULT_DURATION_MINUTES:60}
 
   otp:
     # Requirement: OTP expiry is 5 minutes
@@ -72,8 +92,17 @@ app:
     super-admin-password: ${ADMIN_PORTAL_SUPER_PASSWORD:}
 
   google:
-    # Web client ID from Google Cloud Console (OAuth 2.0 Client IDs)
+    # Web client ID from Google Cloud Console (OAuth 2.0 Client IDs).
+    # Used for Sign-In (ID token) and Calendar authorization-code flow.
     client-id: ${GOOGLE_CLIENT_ID:}
+    # Backend-only. Never expose to Vite/frontend.
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    # Must match an Authorized redirect URI on the same Web OAuth client.
+    oauth-redirect-uri: ${GOOGLE_OAUTH_REDIRECT_URI:http://localhost:8080/auth/google/calendar/callback}
+    # Base64-encoded 32-byte AES key for refresh-token encryption at rest.
+    oauth-token-encryption-key: ${GOOGLE_OAUTH_TOKEN_ENCRYPTION_KEY:}
+    # SPA origin used after Calendar OAuth callback redirect.
+    frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
 
   # Learning-request ops alerts (SMTP). When unset, notification is logged only.
   mail:

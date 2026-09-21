@@ -25,6 +25,18 @@ export const endpoints = {
   mentorsMeWorkItemContent: (workItemId: string) => `/mentors/me/work/${workItemId}/content`,
   mentorsMeResume: "/mentors/me/resume",
   mentorsMeResumeContent: "/mentors/me/resume/content",
+  mentorsMeLearningPackages: "/mentors/me/learning-packages",
+  mentorsMeLearningPackageRelationships: "/mentors/me/learning-packages/relationships",
+  mentorLearningPackages: (mentorId: string) =>
+    `/mentors/${mentorId}/learning-packages`,
+  learningPackagesPurchase: "/learning-packages/purchase",
+  learningPackagesMy: "/learning-packages/my",
+  learningPackageById: (purchaseId: string) => `/learning-packages/${purchaseId}`,
+  paymentConfirm: "/payment/confirm",
+  paymentCheckout: (paymentId: string) => `/payments/${paymentId}/checkout`,
+  paymentVerify: (paymentId: string) => `/payments/${paymentId}/verify`,
+  mentorsMePayouts: "/mentors/me/payouts",
+  mentorsMePayoutsRefresh: "/mentors/me/payouts/refresh",
   mentorsSearch: "/mentors/search",
   mentorById: (mentorId: string) => `/mentors/${mentorId}`,
   mentorIntroVideo: (mentorId: string) => `/mentors/${mentorId}/intro-video`,
@@ -34,6 +46,10 @@ export const endpoints = {
   mentorResumeContent: (mentorId: string) => `/mentors/${mentorId}/resume/content`,
   bookings: "/bookings",
   bookingById: (bookingId: string) => `/bookings/${bookingId}`,
+  bookingMeetingLink: (bookingId: string) => `/bookings/${bookingId}/meeting-link`,
+  bookingJoin: (bookingId: string) => `/bookings/${bookingId}/join`,
+  bookingComplete: (bookingId: string) => `/bookings/${bookingId}/complete`,
+  bookingReport: (bookingId: string) => `/bookings/${bookingId}/report`,
   bookingSessionStartOtp: (bookingId: string) =>
     `/bookings/${bookingId}/session-start-otp`,
   bookingEnd: (bookingId: string) => `/bookings/${bookingId}/end`,
@@ -51,4 +67,26 @@ export const endpoints = {
     `/admin/kyc/user-self/${userId}/approve`,
   adminKycRejectUserSelf: (userId: string) =>
     `/admin/kyc/user-self/${userId}/reject`,
+  adminKycApproveMentor: (mentorId: string) =>
+    `/admin/kyc/mentors/${mentorId}/approve`,
+  adminKycRejectMentor: (mentorId: string) =>
+    `/admin/kyc/mentors/${mentorId}/reject`,
+  adminKycMentorDocument: (mentorId: string, kind: "pan" | "aadhaar") =>
+    `/admin/kyc/mentors/${mentorId}/documents/${kind}`,
+  mentorsMeIdentityDocuments: "/mentors/me/identity-documents",
+  mentorsMeIdentityDocument: (kind: "pan" | "aadhaar") =>
+    `/mentors/me/identity-documents/${kind}`,
+  mentorsMeIdentityDocumentContent: (kind: "pan" | "aadhaar") =>
+    `/mentors/me/identity-documents/${kind}/content`,
+  mentorsMeGoogleCalendar: "/mentors/me/google-calendar",
+  mentorsMeGoogleCalendarConnect: "/mentors/me/google-calendar/connect",
+  mentorsMeWeeklyAvailability: "/mentors/me/weekly-availability",
+  mentorWeeklyAvailability: (mentorId: string) =>
+    `/mentors/${mentorId}/weekly-availability`,
+  mentorBookableSlots: (mentorId: string) =>
+    `/mentors/${mentorId}/bookable-slots`,
+  bookingReschedule: (bookingId: string) => `/bookings/${bookingId}/reschedule`,
+  bookingCancel: (bookingId: string) => `/bookings/${bookingId}/cancel`,
+  bookingCalendarSync: (bookingId: string) =>
+    `/bookings/${bookingId}/calendar-sync`,
 } as const;

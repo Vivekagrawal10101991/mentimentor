@@ -21,7 +21,8 @@ import {
 import { AuthNavLink } from "@/components/AuthNavLink";
 import { FindMentorLink } from "@/components/FindMentorLink";
 import { Logo } from "@/components/Logo";
-import { getStoredAccessToken } from "@/lib/sessionUser";
+import { hasPortalAdminRole } from "@/lib/sessionExpiry";
+import { getStoredAccessToken, getStoredRoles } from "@/lib/sessionUser";
 
 const BLUE = "#243B8F";
 const DARK = "#101A5C";
@@ -114,6 +115,9 @@ export function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedMentor, setSelectedMentor] = useState<number | null>(null);
   const signedIn = !!getStoredAccessToken();
+  const portalAdmin = signedIn && hasPortalAdminRole(getStoredRoles());
+  const accountPath = portalAdmin ? "/admin/kyc" : "/profiles";
+  const accountLabel = portalAdmin ? "Admin portal" : "My account";
 
   return (
     <div className="min-h-screen bg-white font-[Manrope,sans-serif] overflow-x-hidden">
@@ -153,8 +157,8 @@ export function HomePage() {
           </div>
           <div className="hidden lg:flex items-center gap-3">
             {signedIn ? (
-              <Link to="/profiles" className="text-sm font-semibold text-[#243B8F] hover:text-[#101A5C] flex items-center gap-1 transition-colors">
-                My account <ArrowUpRight className="w-4 h-4" />
+              <Link to={accountPath} className="text-sm font-semibold text-[#243B8F] hover:text-[#101A5C] flex items-center gap-1 transition-colors">
+                {accountLabel} <ArrowUpRight className="w-4 h-4" />
               </Link>
             ) : (
               <Link to="/login" className="text-sm font-semibold text-[#243B8F] hover:text-[#101A5C] flex items-center gap-1 transition-colors">

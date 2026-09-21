@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
   ArrowLeft,
@@ -12,7 +12,9 @@ import {
   Star,
   MapPinned,
   Wifi,
+  Home,
   Loader2,
+  User,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import {
   SelectableCard,
   SubcategoryPicker,
 } from "@/components/nonAcademic/NonAcademicFlowPickers";
+import { navigateBack } from "@/lib/navigateBack";
 import {
   ACADEMIC_FIELDS,
   DUMMY_MATCHED_MENTORS,
@@ -39,6 +42,9 @@ import {
 } from "@/constants/nonAcademicCatalog";
 import {
   FIND_MENTOR_MATCHES_PATH,
+  clearFindMentorPrefs,
+  clearRematchRequestId,
+  getRematchRequestId,
   loadFindMentorPrefs,
   saveFindMentorPrefs,
   type AcademicIntent,
@@ -47,7 +53,7 @@ import {
   type FindMentorStep,
   type FindMentorTrack,
 } from "@/lib/findMentorPrefs";
-import { buildLearningRequestFromPrefs } from "@/lib/buildLearningRequest";
+import { buildLearningRequestFromPrefs, mapAcademicFieldToCategory } from "@/lib/buildLearningRequest";
 import { normalizeApiError } from "@/lib/apiError";
 import { navigateRequiringAuth } from "@/lib/postAuthRedirect";
 import { getStoredAccessToken } from "@/lib/sessionUser";
@@ -135,12 +141,14 @@ function MentorMatchCard({
   busy,
   onStart,
   showcaseLink,
+  rematch,
 }: {
   mentor: DummyMentor;
   signedIn: boolean;
   busy: boolean;
   onStart: (mentor: DummyMentor) => void;
   showcaseLink?: string | null;
+  rematch?: boolean;
 }) {
   return (
     <motion.article
@@ -210,7 +218,7 @@ function MentorMatchCard({
           onClick={() => onStart(mentor)}
           className="w-full rounded-full bg-[#DFFF2F] text-[#101A5C] font-bold hover:bg-[#d4f520] disabled:opacity-50"
         >
-          {busy ? "Creating request…" : "Start learning"}
+          {busy ? "Opening…" : "View mentor"}
           {!busy ? <ArrowRight className="ml-2 h-4 w-4" /> : null}
         </Button>
         {!signedIn ? (
@@ -219,7 +227,9 @@ function MentorMatchCard({
           </p>
         ) : (
           <p className="mt-2 text-center text-xs text-[#626262]">
-            We&apos;ll create your request and open your Learn dashboard
+            {rematch
+              ? "Opens this mentor for your existing request"
+              : "Creates your request, then opens this mentor’s page"}
           </p>
         )}
       </div>
@@ -261,8 +271,11 @@ function clearNonAcademicFields(): Partial<FindMentorPrefs> {
 
 export function FindMentorFlowPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const signedIn = !!getStoredAccessToken();
+  const rematchRequestId = getRematchRequestId();
+  const isRematch = !!rematchRequestId || searchParams.get("rematch") === "1";
   const [submittingMentorId, setSubmittingMentorId] = useState<string | null>(
     null
   );
@@ -293,17 +306,33 @@ export function FindMentorFlowPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (prefs.step !== "matches" || prefs.track !== "non-academics") {
+    if (prefs.step !== "matches") {
       return;
     }
-    const category = prefs.fields[0];
-    if (!category || !prefs.primarySkill) return;
+    // Rematch + non-academic always hit live search. Academic rematch also uses live search
+    // from the existing request's category/subcategory mapping.
+    if (prefs.track !== "non-academics" && !isRematch) {
+      return;
+    }
 
-    const subcategory =
-      isOtherSubcategory(prefs.primarySkill) && prefs.otherSkillText.trim()
-        ? prefs.otherSkillText.trim()
-        : getNonAcademicSubcategoryLabel(category, prefs.primarySkill) ??
-          prefs.primarySkill;
+    let category: string | undefined;
+    let subcategory: string | undefined;
+
+    if (prefs.track === "non-academics") {
+      category = prefs.fields[0];
+      if (!category || !prefs.primarySkill) return;
+      subcategory =
+        isOtherSubcategory(prefs.primarySkill) && prefs.otherSkillText.trim()
+          ? prefs.otherSkillText.trim()
+          : getNonAcademicSubcategoryLabel(category, prefs.primarySkill) ??
+            prefs.primarySkill;
+    } else {
+      const primaryField = prefs.fields[0] ?? null;
+      const mapped = mapAcademicFieldToCategory(primaryField);
+      if (!mapped) return;
+      category = mapped.categoryId;
+      subcategory = mapped.subcategoryId;
+    }
 
     let cancelled = false;
     (async () => {
@@ -314,7 +343,7 @@ export function FindMentorFlowPage() {
           params: {
             category,
             subcategory,
-            matchMode: "online",
+            matchMode: prefs.mode === "offline" ? "offline" : "online",
             page: 1,
             pageSize: 20,
           },
@@ -340,6 +369,8 @@ export function FindMentorFlowPage() {
     prefs.fields,
     prefs.primarySkill,
     prefs.otherSkillText,
+    prefs.mode,
+    isRematch,
   ]);
 
   function update(patch: Partial<FindMentorPrefs>) {
@@ -349,17 +380,28 @@ export function FindMentorFlowPage() {
   function goTo(step: FindMentorStep) {
     update({ step });
     if (step === "matches") {
-      setSearchParams({ step: "matches" }, { replace: true });
+      setSearchParams(
+        isRematch ? { step: "matches", rematch: "1" } : { step: "matches" },
+        { replace: true }
+      );
     } else if (searchParams.get("step")) {
       setSearchParams({}, { replace: true });
     }
   }
 
   function goBack() {
+    if (isRematch && prefs.step === "matches") {
+      clearRematchRequestId();
+      navigateBack(navigate, {
+        fallback: "/dashboard?mode=learn",
+        locationKey: location.key,
+      });
+      return;
+    }
     const steps = visibleSteps(prefs);
     const i = steps.indexOf(prefs.step);
     if (i <= 0) {
-      navigate("/");
+      navigateBack(navigate, { fallback: "/", locationKey: location.key });
       return;
     }
     goTo(steps[i - 1]!);
@@ -422,6 +464,12 @@ export function FindMentorFlowPage() {
     goTo("matches");
   }
 
+  function mentorProfilePath(mentorId: string) {
+    return prefs.track === "non-academics"
+      ? `/mentors/${mentorId}/showcase`
+      : `/mentors/${mentorId}/book`;
+  }
+
   async function handleStartLearning(mentor: DummyMentor) {
     if (!signedIn) {
       navigateRequiringAuth(navigate, FIND_MENTOR_MATCHES_PATH, {
@@ -430,6 +478,22 @@ export function FindMentorFlowPage() {
       return;
     }
     if (submittingMentorId) return;
+
+    const uuidOk =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        mentor.id
+      );
+    if (!uuidOk) {
+      setStartError("This mentor listing isn’t bookable yet. Try another match.");
+      return;
+    }
+
+    // Rematch: open this mentor for the existing request — do not create another request.
+    if (isRematch) {
+      clearRematchRequestId();
+      navigate(mentorProfilePath(mentor.id));
+      return;
+    }
 
     const payload = buildLearningRequestFromPrefs(prefs, {
       mentorName: mentor.name,
@@ -448,7 +512,10 @@ export function FindMentorFlowPage() {
         endpoints.requestCreate,
         payload
       );
-      navigate("/dashboard?mode=learn", { replace: true });
+      clearFindMentorPrefs();
+      clearRematchRequestId();
+      // Open mentor page (packages / book) instead of dumping to the dashboard.
+      navigate(mentorProfilePath(mentor.id), { replace: true });
     } catch (err) {
       setStartError(normalizeApiError(err));
     } finally {
@@ -467,7 +534,7 @@ export function FindMentorFlowPage() {
   }, [prefs]);
 
   const matchedMentors = useMemo(() => {
-    if (prefs.track === "non-academics") {
+    if (prefs.track === "non-academics" || isRematch) {
       return liveMentors;
     }
     if (prefs.mode === "online") {
@@ -477,7 +544,7 @@ export function FindMentorFlowPage() {
       return DUMMY_MATCHED_MENTORS.filter((m) => m.mode.includes("offline"));
     }
     return DUMMY_MATCHED_MENTORS;
-  }, [prefs.mode, prefs.track, liveMentors]);
+  }, [prefs.mode, prefs.track, liveMentors, isRematch]);
 
   const naCategory = getNonAcademicCategory(prefs.fields[0]);
   const skillReady =
@@ -516,7 +583,24 @@ export function FindMentorFlowPage() {
                 Step {progress.current} of {progress.total}
               </span>
             ) : (
-              <span className="text-xs font-medium text-[#626262]">Your matches</span>
+              <div className="flex items-center gap-1">
+                <Link
+                  to="/"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#101A5C] transition hover:bg-black/5"
+                  aria-label="Go to home"
+                >
+                  <Home className="h-3.5 w-3.5" />
+                  Home
+                </Link>
+                <Link
+                  to={signedIn ? "/profiles" : "/login"}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#101A5C] transition hover:bg-black/5"
+                  aria-label={signedIn ? "Go to profile" : "Sign in"}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  {signedIn ? "Profile" : "Sign in"}
+                </Link>
+              </div>
             )}
           </div>
           {prefs.step !== "matches" ? (
@@ -1217,9 +1301,11 @@ export function FindMentorFlowPage() {
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             >
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101A5C]">
-                {prefs.track === "non-academics"
-                  ? "People who can help"
-                  : "Mentors who fit your needs"}
+                {isRematch
+                  ? "Mentors for your request"
+                  : prefs.track === "non-academics"
+                    ? "People who can help"
+                    : "Mentors who fit your needs"}
               </h1>
               <p className="mt-2 text-[#626262]">
                 {prefs.track === "non-academics" ? (
@@ -1251,9 +1337,11 @@ export function FindMentorFlowPage() {
                     {prefs.areaCode ? ` · ${prefs.areaCode}` : ""}.
                   </>
                 )}{" "}
-                {signedIn
-                  ? "Pick someone — we’ll create your request and take you to Learn."
-                  : "Start learning to sign in, then request a mentor."}
+                {isRematch
+                  ? "Pick someone for this existing request — we won’t create a new one."
+                  : signedIn
+                    ? "Pick someone — we’ll create your request and open their mentor page."
+                    : "View mentor to sign in, then request a mentor."}
               </p>
 
               {startError || matchesError ? (
@@ -1276,10 +1364,22 @@ export function FindMentorFlowPage() {
                     No mentors yet for this skill
                   </p>
                   <p className="mt-2 text-sm text-[#626262]">
-                    Your request can still be created — mentors with matching
-                    expertise will see it when they come online.
+                    {isRematch
+                      ? "Your existing request stays active. Mentors with matching expertise can still see it when they come online."
+                      : "Your request can still be created — mentors with matching expertise will see it when they come online."}
                   </p>
-                  {signedIn ? (
+                  {isRematch ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        clearRematchRequestId();
+                        navigate("/dashboard?mode=learn", { replace: true });
+                      }}
+                      className="mt-6 rounded-full bg-[#101A5C] px-8 font-bold text-white"
+                    >
+                      Back to Learn dashboard
+                    </Button>
+                  ) : signedIn ? (
                     <Button
                       type="button"
                       disabled={!!submittingMentorId}
@@ -1330,6 +1430,7 @@ export function FindMentorFlowPage() {
                         signedIn={signedIn}
                         busy={submittingMentorId === mentor.id}
                         onStart={handleStartLearning}
+                        rematch={isRematch}
                         showcaseLink={
                           prefs.track === "non-academics" || mentor.showcase
                             ? `/mentors/${mentor.id}/showcase`

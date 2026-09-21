@@ -6,9 +6,15 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Create a session booking.
+ * Provide either {@code packageId} (classic single-session path) or
+ * {@code purchasedLearningPackageId} (redeem one class from a paid package).
+ */
 public record CreateBookingContractRequest(
         @NotNull UUID mentorId,
-        @NotNull UUID packageId,
+        UUID packageId,
+        UUID purchasedLearningPackageId,
         @NotBlank String bookingType,
         Instant scheduledStartTime,
         @NotBlank String sessionMode,

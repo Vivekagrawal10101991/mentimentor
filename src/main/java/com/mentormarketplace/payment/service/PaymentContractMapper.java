@@ -6,6 +6,7 @@ import com.mentormarketplace.payment.dto.contract.CommissionBreakdownData;
 import com.mentormarketplace.payment.dto.contract.PaymentData;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.UUID;
 
 public final class PaymentContractMapper {
 
@@ -21,10 +22,17 @@ public final class PaymentContractMapper {
 
         CommissionBreakdownData commission = new CommissionBreakdownData(takeRate, platformPaise, mentorPaise);
 
+        UUID bookingId = p.getBooking() != null ? p.getBooking().getId() : null;
+        UUID purchaseId = p.getLearningPackagePurchase() != null
+                ? p.getLearningPackagePurchase().getId()
+                : null;
+        UUID payerId = resolvePayerUserId(p);
+
         return new PaymentData(
                 p.getId(),
-                p.getBooking().getId(),
-                p.getBooking().getMentee().getId(),
+                bookingId,
+                purchaseId,
+                payerId,
                 amountPaise,
                 p.getCurrency(),
                 toApiStatus(p.getStatus()),
@@ -36,14 +44,26 @@ public final class PaymentContractMapper {
         );
     }
 
+    public static UUID resolvePayerUserId(Payment p) {
+        if (p.getBooking() != null && p.getBooking().getMentee() != null) {
+            return p.getBooking().getMentee().getId();
+        }
+        if (p.getLearningPackagePurchase() != null && p.getLearningPackagePurchase().getMentee() != null) {
+            return p.getLearningPackagePurchase().getMentee().getId();
+        }
+        return null;
+    }
+
     public static String toApiStatus(PaymentStatus status) {
         if (status == null) {
             return "pending";
         }
         return switch (status) {
-            case INITIATED -> "pending";
-            case SUCCESS, COMPLETED -> "captured";
-            case FAILED -> "failed";
+            case INITIATED, ORDER_CREATED, PENDING -> "pending";
+            case SUCCESS, COMPLETED, PAID -> "captured";
+            case FAILED, CANCELLED -> "failed";
+            case REFUNDED -> "refunded";
+            case PARTIALLY_REFUNDED -> "partially_refunded";
         };
     }
 

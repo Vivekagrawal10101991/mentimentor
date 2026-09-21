@@ -1,5 +1,6 @@
 package com.mentormarketplace.user.service.impl;
 
+import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.request.model.LearningRequest;
@@ -37,7 +38,8 @@ public class UserDashboardServiceImpl implements UserDashboardService {
 
     @Override
     public UserDashboardResponse getDashboard(UUID userId) {
-        User user = userRepository.findById(userId).orElseThrow();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
         Mentor mentor = mentorRepository.findByUserIdWithExpertise(userId).orElse(null);
         UserProfile profile = userProfileRepository.findByUserId(userId).orElse(null);
 

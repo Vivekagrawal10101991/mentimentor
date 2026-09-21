@@ -15,7 +15,7 @@ import { AppBottomNav } from "@/components/AppBottomNav";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
-import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
+import { clearStoredSession, getStoredAccessToken, getStoredRoles } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
   Interest,
@@ -68,6 +68,10 @@ export function PostLoginHubPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadHub = useCallback(async () => {
+    if (getStoredRoles().some((r) => r === "admin" || r === "super_admin")) {
+      navigate("/admin/kyc", { replace: true });
+      return;
+    }
     // Dashboard is the source of truth. Interests are optional and must not
     // surface a page-level auth error when they fail alone.
     let dashboard: UserDashboardResponse;

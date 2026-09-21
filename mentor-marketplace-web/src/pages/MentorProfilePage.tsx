@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Award,
   FileText,
@@ -14,6 +14,7 @@ import {
   ONBOARDING_CATEGORIES,
 } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { getStoredAccessToken, getStoredUserId } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 
@@ -39,6 +40,7 @@ function newRow(catId: string, subId: string): ExpertiseRow {
 
 export function MentorProfilePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [userId, setUserId] = useState<string | null>(() => getStoredUserId());
   const [step, setStep] = useState(1);
   const [certifications, setCertifications] = useState(false);
@@ -216,7 +218,12 @@ export function MentorProfilePage() {
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              navigateBack(navigate, {
+                fallback: "/profiles",
+                locationKey: location.key,
+              })
+            }
             className="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
           >
             Back

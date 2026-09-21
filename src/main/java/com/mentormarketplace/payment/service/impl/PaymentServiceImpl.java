@@ -9,8 +9,9 @@ import com.mentormarketplace.booking.repository.PaymentRepository;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.config.PaymentProperties;
+import com.mentormarketplace.learningpackage.model.PurchasedLearningPackage;
 import com.mentormarketplace.mentor.model.Mentor;
-import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.payment.cashfree.CashfreeProperties;
 import com.mentormarketplace.payment.dto.PaymentConfirmRequest;
 import com.mentormarketplace.payment.dto.PaymentConfirmResponse;
 import com.mentormarketplace.payment.dto.PaymentInitiateRequest;
@@ -18,10 +19,10 @@ import com.mentormarketplace.payment.dto.PaymentInitiateResponse;
 import com.mentormarketplace.payment.model.PaymentTransaction;
 import com.mentormarketplace.payment.model.PaymentTransactionType;
 import com.mentormarketplace.payment.repository.PaymentTransactionRepository;
+import com.mentormarketplace.payment.service.PaymentFulfillmentService;
 import com.mentormarketplace.payment.service.PaymentService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,22 +31,25 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
-    private final MentorRepository mentorRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final PaymentProperties paymentProperties;
+    private final PaymentFulfillmentService paymentFulfillmentService;
+    private final CashfreeProperties cashfreeProperties;
 
     public PaymentServiceImpl(
             BookingRepository bookingRepository,
             PaymentRepository paymentRepository,
-            MentorRepository mentorRepository,
             PaymentTransactionRepository paymentTransactionRepository,
-            PaymentProperties paymentProperties
+            PaymentProperties paymentProperties,
+            PaymentFulfillmentService paymentFulfillmentService,
+            CashfreeProperties cashfreeProperties
     ) {
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
-        this.mentorRepository = mentorRepository;
         this.paymentTransactionRepository = paymentTransactionRepository;
         this.paymentProperties = paymentProperties;
+        this.paymentFulfillmentService = paymentFulfillmentService;
+        this.cashfreeProperties = cashfreeProperties;
     }
 
     @Override
@@ -54,6 +58,9 @@ public class PaymentServiceImpl implements PaymentService {
         Booking booking = bookingRepository.findById(request.bookingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + request.bookingId()));
 
+        if (booking.isPackageRedemption()) {
+            throw new BadRequestException("Package-redeemed sessions do not require a separate payment");
+        }
         if (booking.getTotalAmount() == null || booking.getTotalAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BadRequestException("Booking has no payable amount; end session before initiating payment");
         }
@@ -64,11 +71,13 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = paymentRepository.findTopByBooking_IdOrderByCreatedAtDesc(booking.getId())
                 .orElseGet(() -> createPaymentForBooking(booking));
 
-        if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.COMPLETED) {
+        if (payment.getStatus().isTerminalPaid()) {
             throw new BadRequestException("Payment is already successful for this booking");
         }
 
-        if (payment.getStatus() != PaymentStatus.INITIATED) {
+        if (payment.getStatus() != PaymentStatus.INITIATED
+                && payment.getStatus() != PaymentStatus.ORDER_CREATED
+                && payment.getStatus() != PaymentStatus.PENDING) {
             payment.setStatus(PaymentStatus.INITIATED);
             payment = paymentRepository.save(payment);
         }
@@ -90,36 +99,34 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
-        Payment payment = paymentRepository.findById(request.paymentId())
-                .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + request.paymentId()));
-
-        if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.COMPLETED) {
-            return new PaymentConfirmResponse(
-                    payment.getId(),
-                    payment.getPaymentReference(),
-                    payment.getProviderTransactionId(),
-                    payment.getStatus(),
-                    payment.getBooking().getMentor().getWalletBalance(),
-                    payment.getConfirmedAt()
+        // When Cashfree is live, client-side confirm is disabled — use verify/webhook.
+        if (cashfreeProperties.isConfigured()) {
+            throw new BadRequestException(
+                    "Direct payment confirm is disabled while Cashfree is configured. "
+                            + "Complete checkout and call /payments/{id}/verify, or wait for the webhook."
             );
         }
 
-        if (payment.getStatus() != PaymentStatus.INITIATED) {
-            throw new BadRequestException("Payment is not in INITIATED state");
+        Payment payment = paymentRepository.findById(request.paymentId())
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + request.paymentId()));
+
+        if (payment.getStatus().isTerminalPaid()) {
+            return alreadyConfirmedResponse(payment);
         }
 
-        Mentor mentor = payment.getBooking().getMentor();
-        BigDecimal walletBalance = mentor.getWalletBalance() == null ? BigDecimal.ZERO : mentor.getWalletBalance();
-        mentor.setWalletBalance(walletBalance.add(payment.getMentorAmount()).setScale(2, RoundingMode.HALF_UP));
-        mentorRepository.save(mentor);
+        if (payment.getStatus() != PaymentStatus.INITIATED
+                && payment.getStatus() != PaymentStatus.ORDER_CREATED
+                && payment.getStatus() != PaymentStatus.PENDING) {
+            throw new BadRequestException("Payment is not in a confirmable state");
+        }
 
-        payment.setProviderTransactionId(request.providerTransactionId());
-        payment.setConfirmedAt(Instant.now());
-        payment.setStatus(PaymentStatus.SUCCESS);
-        Payment saved = paymentRepository.save(payment);
-
-        recordTransaction(saved, PaymentTransactionType.CONFIRM, request.providerTransactionId());
-
+        Payment saved = paymentFulfillmentService.markPaid(
+                payment.getId(),
+                request.providerTransactionId(),
+                "MOCK_SUCCESS",
+                request.providerTransactionId()
+        );
+        Mentor mentor = resolveMentor(saved);
         return new PaymentConfirmResponse(
                 saved.getId(),
                 saved.getPaymentReference(),
@@ -130,13 +137,37 @@ public class PaymentServiceImpl implements PaymentService {
         );
     }
 
+    private PaymentConfirmResponse alreadyConfirmedResponse(Payment payment) {
+        Mentor mentor = resolveMentor(payment);
+        return new PaymentConfirmResponse(
+                payment.getId(),
+                payment.getPaymentReference(),
+                payment.getProviderTransactionId(),
+                payment.getStatus(),
+                mentor.getWalletBalance(),
+                payment.getConfirmedAt()
+        );
+    }
+
+    private Mentor resolveMentor(Payment payment) {
+        if (payment.getBooking() != null) {
+            return payment.getBooking().getMentor();
+        }
+        PurchasedLearningPackage purchase = payment.getLearningPackagePurchase();
+        if (purchase != null) {
+            return purchase.getMentor();
+        }
+        throw new BadRequestException("Payment is not linked to a booking or package purchase");
+    }
+
     private Payment createPaymentForBooking(Booking booking) {
-        BigDecimal amount = booking.getTotalAmount().setScale(2, RoundingMode.HALF_UP);
+        // Single-session: base value = amount paid; commission on base (15% default).
+        BigDecimal amount = booking.getTotalAmount().setScale(0, RoundingMode.HALF_UP);
         BigDecimal feePercent = paymentProperties.platformFeePercent().setScale(2, RoundingMode.HALF_UP);
         BigDecimal platformFeeAmount = amount
                 .multiply(feePercent)
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-        BigDecimal mentorAmount = amount.subtract(platformFeeAmount).setScale(2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+        BigDecimal mentorAmount = amount.subtract(platformFeeAmount).setScale(0, RoundingMode.HALF_UP);
 
         Payment payment = new Payment();
         payment.setBooking(booking);
@@ -146,6 +177,7 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setPlatformFeeAmount(platformFeeAmount);
         payment.setMentorAmount(mentorAmount);
         payment.setStatus(PaymentStatus.INITIATED);
+        payment.setProvider("cashfree");
         payment.setPaymentReference("pay_" + booking.getId().toString().replace("-", ""));
         return paymentRepository.save(payment);
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CheckCircle2, Phone, Shield } from "lucide-react";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { endpoints, httpClient } from "@/services/api";
 import type {
   AddParentDetailsRequest,
@@ -15,6 +16,7 @@ import type {
 
 export function ParentVerificationPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [step, setStep] = useState(1);
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
@@ -115,7 +117,12 @@ export function ParentVerificationPage() {
         <div className="mx-auto flex w-full max-w-md items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              navigateBack(navigate, {
+                fallback: "/profiles",
+                locationKey: location.key,
+              })
+            }
             className="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
           >
             Back

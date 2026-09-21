@@ -1,7 +1,8 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { formatElapsed } from "@/lib/formatElapsed";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { endpoints, httpClient } from "@/services/api";
 import type {
   SessionActorRole,
@@ -13,12 +14,18 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function SessionStartPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { bookingId } = useParams<{ bookingId: string }>();
 
   const validId = useMemo(
     () => Boolean(bookingId && UUID_RE.test(bookingId)),
     [bookingId]
   );
+
+  function goBack() {
+    navigateBack(navigate, { fallback: "/", locationKey: location.key });
+  }
 
   const [otp, setOtp] = useState("");
   const [actorRole, setActorRole] = useState<SessionActorRole>("mentee");
@@ -86,9 +93,9 @@ export function SessionStartPage() {
       <div className="mx-auto max-w-md">
         <div className="alert-error">
           <p className="font-semibold text-rose-900">Invalid booking link</p>
-          <Link to="/" className="link-subtle mt-3 inline-block text-sm">
-            Back to home
-          </Link>
+          <button type="button" onClick={goBack} className="link-subtle mt-3 inline-block text-sm">
+            Go back
+          </button>
         </div>
       </div>
     );
@@ -97,9 +104,9 @@ export function SessionStartPage() {
   return (
     <div className="mx-auto max-w-lg space-y-8">
       <div>
-        <Link to="/" className="link-back">
+        <button type="button" onClick={goBack} className="link-back">
           <span aria-hidden>←</span> Back
-        </Link>
+        </button>
       </div>
 
       {!sessionStartIso ? (
@@ -196,9 +203,17 @@ export function SessionStartPage() {
               Elapsed time
             </p>
             <p className="mx-auto mt-8 max-w-xs text-xs leading-relaxed text-slate-500">
-              End the call in your video tool when you&apos;re done. This screen
-              only tracks elapsed time.
+              Your live video happens in Google Meet. Open the class page to join
+              when your session window opens.
             </p>
+            {bookingId ? (
+              <Link
+                to={`/bookings/${bookingId}/session`}
+                className="btn-primary mt-8 inline-flex"
+              >
+                Go to class page
+              </Link>
+            ) : null}
           </div>
         </div>
       )}

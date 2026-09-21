@@ -1,9 +1,16 @@
 package com.mentormarketplace.booking.controller;
 
 import com.mentormarketplace.booking.dto.contract.BookingEnvelope;
+import com.mentormarketplace.booking.dto.contract.CancelBookingRequest;
+import com.mentormarketplace.booking.dto.contract.CompleteSessionRequest;
 import com.mentormarketplace.booking.dto.contract.CreateBookingContractRequest;
 import com.mentormarketplace.booking.dto.contract.EndSessionEnvelope;
 import com.mentormarketplace.booking.dto.contract.EndSessionRequest;
+import com.mentormarketplace.booking.dto.contract.JoinSessionEnvelope;
+import com.mentormarketplace.booking.dto.contract.MeetingLinkRequest;
+import com.mentormarketplace.booking.dto.contract.RescheduleBookingRequest;
+import com.mentormarketplace.booking.dto.contract.SessionReportEnvelope;
+import com.mentormarketplace.booking.dto.contract.SessionReportRequest;
 import com.mentormarketplace.booking.dto.contract.SessionStartEnvelope;
 import com.mentormarketplace.booking.dto.contract.StartSessionOtpRequest;
 import com.mentormarketplace.booking.service.BookingContractService;
@@ -17,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -53,6 +61,41 @@ public class BookingContractController {
         return ResponseEntity.ok(bookingContractService.getBooking(bookingId, currentUserId()));
     }
 
+    @PutMapping("/{bookingId}/meeting-link")
+    public ResponseEntity<BookingEnvelope> setMeetingLink(
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody MeetingLinkRequest request
+    ) {
+        return ResponseEntity.ok(
+                bookingContractService.setMeetingLink(bookingId, currentUserId(), request)
+        );
+    }
+
+    @PostMapping("/{bookingId}/join")
+    public ResponseEntity<JoinSessionEnvelope> joinSession(@PathVariable UUID bookingId) {
+        return ResponseEntity.ok(bookingContractService.joinSession(bookingId, currentUserId()));
+    }
+
+    @PostMapping("/{bookingId}/complete")
+    public ResponseEntity<EndSessionEnvelope> completeSession(
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody CompleteSessionRequest request
+    ) {
+        return ResponseEntity.ok(
+                bookingContractService.completeSession(bookingId, currentUserId(), request)
+        );
+    }
+
+    @PostMapping("/{bookingId}/report")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ResponseEntity<SessionReportEnvelope> reportSession(
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody SessionReportRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(bookingContractService.reportSession(bookingId, currentUserId(), request));
+    }
+
     @PostMapping("/{bookingId}/session-start-otp")
     public ResponseEntity<SessionStartEnvelope> startSession(
             @PathVariable UUID bookingId,
@@ -69,6 +112,34 @@ public class BookingContractController {
             @Valid @RequestBody EndSessionRequest request
     ) {
         return ResponseEntity.ok(bookingContractService.endSession(bookingId, currentUserId(), request));
+    }
+
+    @PostMapping("/{bookingId}/reschedule")
+    public ResponseEntity<BookingEnvelope> reschedule(
+            @PathVariable UUID bookingId,
+            @Valid @RequestBody RescheduleBookingRequest request
+    ) {
+        return ResponseEntity.ok(
+                bookingContractService.rescheduleBooking(bookingId, currentUserId(), request));
+    }
+
+    @PostMapping("/{bookingId}/cancel")
+    public ResponseEntity<BookingEnvelope> cancel(
+            @PathVariable UUID bookingId,
+            @RequestBody(required = false) CancelBookingRequest request
+    ) {
+        return ResponseEntity.ok(
+                bookingContractService.cancelBooking(
+                        bookingId,
+                        currentUserId(),
+                        request != null ? request : new CancelBookingRequest(null)
+                ));
+    }
+
+    @PostMapping("/{bookingId}/calendar-sync")
+    public ResponseEntity<BookingEnvelope> retryCalendarSync(@PathVariable UUID bookingId) {
+        return ResponseEntity.ok(
+                bookingContractService.retryCalendarSync(bookingId, currentUserId()));
     }
 
     private static UUID currentUserId() {

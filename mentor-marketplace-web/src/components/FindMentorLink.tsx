@@ -1,27 +1,26 @@
 import { MouseEvent, ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getStoredAccessToken } from "@/lib/sessionUser";
+import { clearFindMentorPrefs, clearRematchRequestId } from "@/lib/findMentorPrefs";
 
 type FindMentorLinkProps = {
   children: ReactNode;
   className?: string;
-  /** When signed in, go to search (or custom). Guests always go to the find-mentor quiz. */
-  signedInTo?: string;
+  /** Override destination (default: preference quiz). */
+  to?: string;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
 /**
- * "Find mentor" CTA: guests enter the preference quiz; signed-in users go to search.
+ * "Find mentor" CTA: opens the find-mentor preference quiz for everyone
+ * (guests and signed-in users). Clears any in-progress quiz so each click starts fresh.
  */
 export function FindMentorLink({
   children,
   className,
-  signedInTo = "/search",
+  to = "/find-mentor",
   onClick,
 }: FindMentorLinkProps) {
   const navigate = useNavigate();
-  const signedIn = !!getStoredAccessToken();
-  const to = signedIn ? signedInTo : "/find-mentor";
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
@@ -29,6 +28,10 @@ export function FindMentorLink({
       return;
     }
     event.preventDefault();
+    if (to.startsWith("/find-mentor")) {
+      clearFindMentorPrefs();
+      clearRematchRequestId();
+    }
     navigate(to);
   }
 

@@ -8,6 +8,8 @@ import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityResponse;
 import com.mentormarketplace.mentor.availability.model.MentorAvailabilitySnapshot;
 import com.mentormarketplace.mentor.availability.repository.MentorAvailabilityRedisRepository;
 import com.mentormarketplace.mentor.availability.repository.MentorAvailabilitySnapshotRepository;
+import com.mentormarketplace.learningpackage.dto.PublicLearningPackageData;
+import com.mentormarketplace.learningpackage.service.LearningPackageService;
 import com.mentormarketplace.mentor.dto.CreateMentorProfileRequest;
 import com.mentormarketplace.mentor.dto.ExpertiseRequest;
 import com.mentormarketplace.mentor.dto.MentorProfileResponse;
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,17 +54,20 @@ public class MentorServiceImpl implements MentorService {
     private final UserRepository userRepository;
     private final MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository;
     private final MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository;
+    private final LearningPackageService learningPackageService;
 
     public MentorServiceImpl(
             MentorRepository mentorRepository,
             UserRepository userRepository,
             MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository,
-            MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository
+            MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository,
+            @Lazy LearningPackageService learningPackageService
     ) {
         this.mentorRepository = mentorRepository;
         this.userRepository = userRepository;
         this.mentorAvailabilityRedisRepository = mentorAvailabilityRedisRepository;
         this.mentorAvailabilitySnapshotRepository = mentorAvailabilitySnapshotRepository;
+        this.learningPackageService = learningPackageService;
     }
 
     @Override
@@ -319,6 +325,8 @@ public class MentorServiceImpl implements MentorService {
         List<String> languages = List.copyOf(mentor.getLanguages());
         return new MentorSearchItem(
                 mentor.getId(),
+                displayNameForUser(u),
+                mentor.getHeadline() == null ? "" : mentor.getHeadline(),
                 mentor.getRating(),
                 mentor.getHourlyRate(),
                 expertise,
@@ -327,6 +335,16 @@ public class MentorServiceImpl implements MentorService {
                 distanceMeters,
                 approximateLocationLabel(u)
         );
+    }
+
+    private static String displayNameForUser(User user) {
+        if (user == null) {
+            return "Mentor";
+        }
+        String first = user.getFirstName() == null ? "" : user.getFirstName().trim();
+        String last = user.getLastName() == null ? "" : user.getLastName().trim();
+        String joined = (first + " " + last).trim();
+        return joined.isEmpty() ? "Mentor" : joined;
     }
 
     private static String approximateLocationLabel(User u) {
@@ -371,15 +389,7 @@ public class MentorServiceImpl implements MentorService {
         MentorProfileData profile = toMentorProfileData(mentor);
         User user = mentor.getUser();
 
-        String fullName = "Mentor";
-        if (user != null) {
-            String first = user.getFirstName() == null ? "" : user.getFirstName().trim();
-            String last = user.getLastName() == null ? "" : user.getLastName().trim();
-            String joined = (first + " " + last).trim();
-            if (!joined.isEmpty()) {
-                fullName = joined;
-            }
-        }
+        String fullName = displayNameForUser(user);
 
         MentorDetailData detail = new MentorDetailData(
                 profile.mentorId(),
@@ -389,6 +399,7 @@ public class MentorServiceImpl implements MentorService {
                 profile.totalSessions(),
                 profile.expertise(),
                 profile.pricingPackages(),
+                safePublicLearningPackages(mentor.getId()),
                 profile.isAvailableNow(),
                 null,
                 profile.location(),
@@ -410,6 +421,14 @@ public class MentorServiceImpl implements MentorService {
                 MentorTrack.isNonAcademicOnly(mentor) && MentorTrack.isShowcasePubliclyVisible(mentor)
         );
         return new MentorDetailEnvelope(detail);
+    }
+
+    private List<PublicLearningPackageData> safePublicLearningPackages(UUID mentorId) {
+        try {
+            return learningPackageService.getPublicOfferings(mentorId).data();
+        } catch (Exception ex) {
+            return List.of();
+        }
     }
 
     private static String buildWhyThisMentor(Mentor mentor) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { normalizeApiError } from "@/lib/apiError";
 import {
   clearStoredSession,
@@ -7,10 +7,220 @@ import {
   getStoredRoles,
 } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
-import type { PendingKycResponse, PortalAdminListItem } from "@/types";
+import type {
+  MentorKycQueueItem,
+  PendingKycResponse,
+  PortalAdminListItem,
+} from "@/types";
 
 function hasPortalAccess(roles: string[]): boolean {
   return roles.some((r) => r === "admin" || r === "super_admin");
+}
+
+function AdminDocumentPreview({
+  mentorId,
+  kind,
+  contentType,
+  label,
+}: {
+  mentorId: string;
+  kind: "pan" | "aadhaar";
+  contentType: string | null;
+  label: string;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+      try {
+        const { data } = await httpClient.get<Blob>(
+          endpoints.adminKycMentorDocument(mentorId, kind),
+          { responseType: "blob" }
+        );
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(data);
+        setUrl(objectUrl);
+      } catch (e) {
+        if (!cancelled) {
+          setError(normalizeApiError(e));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [mentorId, kind]);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        {label}
+      </p>
+      {loading && <p className="text-sm text-slate-500">Loading document…</p>}
+      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {!loading && !error && url && (
+        (contentType || "").toLowerCase().includes("pdf") ? (
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm font-medium text-indigo-700 underline"
+          >
+            Open PDF
+          </a>
+        ) : (
+          <img
+            src={url}
+            alt={label}
+            className="max-h-64 w-full rounded-lg object-contain bg-white"
+          />
+        )
+      )}
+    </div>
+  );
+}
+
+function formatAadhaar(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length !== 12) return value;
+  return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`;
+}
+
+function MentorReviewCard({
+  row,
+  busyId,
+  onApprove,
+  onReject,
+}: {
+  row: MentorKycQueueItem;
+  busyId: string | null;
+  onApprove: (id: string) => void;
+  onReject: (id: string) => void;
+}) {
+  const panComplete = !!(row.panNumber && row.panNumber.length >= 10);
+  const aadhaarComplete = !!(row.aadhaarNumber && row.aadhaarNumber.replace(/\D/g, "").length >= 12);
+  const identityIncomplete = !panComplete || !aadhaarComplete;
+
+  return (
+    <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+        <p>
+          <span className="font-medium text-slate-900">Name:</span>{" "}
+          {[row.firstName, row.lastName].filter(Boolean).join(" ") || "—"}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Email:</span>{" "}
+          {row.email || "—"}
+        </p>
+        <p className="sm:col-span-2">
+          <span className="font-medium text-slate-900">Phone:</span>{" "}
+          {row.hasRealPhone
+            ? [row.phoneCountryCode, row.phoneNational].filter(Boolean).join(" ")
+            : row.email
+              ? "Google sign-in — use email above (no phone on file)"
+              : "—"}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">PAN:</span>{" "}
+          <span className="font-mono tracking-wide">
+            {panComplete ? row.panNumber : "—"}
+          </span>
+          {!panComplete && row.panLast4 && (
+            <span className="ml-2 text-xs text-amber-700">
+              only last 4 on file ({row.panLast4})
+            </span>
+          )}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Aadhaar:</span>{" "}
+          <span className="font-mono tracking-wide">
+            {aadhaarComplete && row.aadhaarNumber
+              ? formatAadhaar(row.aadhaarNumber)
+              : "—"}
+          </span>
+          {!aadhaarComplete && row.aadhaarLast4 && (
+            <span className="ml-2 text-xs text-amber-700">
+              only last 4 on file ({row.aadhaarLast4})
+            </span>
+          )}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Onboarding:</span>{" "}
+          {row.onboardingStatus || "—"}
+        </p>
+        <p>
+          <span className="font-medium text-slate-900">Status:</span>{" "}
+          {row.verificationStatus}
+        </p>
+      </div>
+
+      {identityIncomplete && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Full PAN/Aadhaar were not stored for this submission (only last 4 digits). Ask the
+          mentor to open mentor onboarding → verification, re-enter full numbers, upload both
+          documents, and submit again.
+        </p>
+      )}
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {row.hasPanDocument ? (
+          <AdminDocumentPreview
+            mentorId={row.mentorId}
+            kind="pan"
+            contentType={row.panDocumentContentType}
+            label="PAN card"
+          />
+        ) : (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            PAN document not uploaded
+          </p>
+        )}
+        {row.hasAadhaarDocument ? (
+          <AdminDocumentPreview
+            mentorId={row.mentorId}
+            kind="aadhaar"
+            contentType={row.aadhaarDocumentContentType}
+            label="Aadhaar card"
+          />
+        ) : (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Aadhaar document not uploaded
+          </p>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busyId !== null}
+          onClick={() => onApprove(row.mentorId)}
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        >
+          {busyId === `m-${row.mentorId}` ? "…" : "Approve mentor"}
+        </button>
+        <button
+          type="button"
+          disabled={busyId !== null}
+          onClick={() => onReject(row.mentorId)}
+          className="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-800 disabled:opacity-50"
+        >
+          {busyId === `n-${row.mentorId}` ? "…" : "Reject mentor"}
+        </button>
+      </div>
+    </li>
+  );
 }
 
 export function AdminKycPage() {
@@ -33,7 +243,10 @@ export function AdminKycPage() {
     setErrorMessage(null);
     try {
       const res = await httpClient.get<PendingKycResponse>(endpoints.adminKycPending);
-      setData(res.data);
+      setData({
+        ...res.data,
+        mentorSubmissions: res.data.mentorSubmissions ?? [],
+      });
     } catch (e) {
       setErrorMessage(normalizeApiError(e));
     } finally {
@@ -128,6 +341,32 @@ export function AdminKycPage() {
     }
   }
 
+  async function approveMentor(mentorId: string) {
+    setBusyId(`m-${mentorId}`);
+    setErrorMessage(null);
+    try {
+      await httpClient.post(endpoints.adminKycApproveMentor(mentorId));
+      await load();
+    } catch (e) {
+      setErrorMessage(normalizeApiError(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function rejectMentor(mentorId: string) {
+    setBusyId(`n-${mentorId}`);
+    setErrorMessage(null);
+    try {
+      await httpClient.post(endpoints.adminKycRejectMentor(mentorId), {});
+      await load();
+    } catch (e) {
+      setErrorMessage(normalizeApiError(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function signOut() {
     clearStoredSession();
     navigate("/admin/login", { replace: true });
@@ -159,6 +398,8 @@ export function AdminKycPage() {
     }
   }
 
+  const mentors = data?.mentorSubmissions ?? [];
+
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto max-w-4xl">
@@ -166,8 +407,8 @@ export function AdminKycPage() {
           <div>
             <h1 className="text-2xl font-bold text-slate-900">KYC review</h1>
             <p className="text-sm text-slate-600">
-              Approve or reject identity submissions. Masked Aadhaar is shown for reference
-              only—match against your internal verification process.
+              Review mentor PAN/Aadhaar documents and learner identity submissions, then
+              approve or reject.
             </p>
           </div>
           <div className="flex gap-2">
@@ -198,6 +439,27 @@ export function AdminKycPage() {
 
         {!loading && data && (
           <div className="space-y-10">
+            <section>
+              <h2 className="mb-3 text-lg font-semibold text-slate-900">
+                Mentors (PAN / Aadhaar)
+              </h2>
+              {mentors.length === 0 ? (
+                <p className="text-sm text-slate-500">No pending mentor verifications.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {mentors.map((row) => (
+                    <MentorReviewCard
+                      key={row.mentorId}
+                      row={row}
+                      busyId={busyId}
+                      onApprove={(id) => void approveMentor(id)}
+                      onReject={(id) => void rejectMentor(id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+
             <section>
               <h2 className="mb-3 text-lg font-semibold text-slate-900">
                 Parent / guardian (minors)
@@ -393,12 +655,6 @@ export function AdminKycPage() {
             )}
           </div>
         )}
-
-        <p className="mt-10 text-center text-sm text-slate-500">
-          <Link to="/" className="text-indigo-600 underline">
-            Back to site
-          </Link>
-        </p>
       </div>
     </div>
   );

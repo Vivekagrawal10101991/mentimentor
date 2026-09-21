@@ -1,5 +1,5 @@
 import { FormEvent, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   IndianRupee,
   MapPin,
@@ -12,6 +12,7 @@ import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
 import { normalizeMentorSearchResponse } from "@/lib/normalizeMentorSearchResponse";
 import { formatCheapestActivePackage } from "@/lib/mentorDisplay";
+import { navigateBack } from "@/lib/navigateBack";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { endpoints, httpClient } from "@/services/api";
 import type { MentorSearchItem } from "@/types";
@@ -32,6 +33,7 @@ function defaultSearchParams() {
 export function MapSearchPage() {
   const allowed = useRequireAuth({ fallbackReturn: "/search/offline" });
   const navigate = useNavigate();
+  const location = useLocation();
   const [urlParams] = useSearchParams();
   const initialPin = urlParams.get("pin") ?? "";
   const [pinCode, setPinCode] = useState(initialPin);
@@ -109,7 +111,9 @@ export function MapSearchPage() {
       >
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() =>
+            navigateBack(navigate, { fallback: "/", locationKey: location.key })
+          }
           className="rounded-full p-2 transition-colors hover:bg-slate-100"
         >
           <X className="h-5 w-5 text-slate-700" />

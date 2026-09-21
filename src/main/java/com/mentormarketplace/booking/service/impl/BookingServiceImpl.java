@@ -174,7 +174,7 @@ public class BookingServiceImpl implements BookingService {
         BigDecimal hourlyRate = booking.getMentor().getHourlyRate();
         BigDecimal durationHours = BigDecimal.valueOf(durationSeconds)
                 .divide(BigDecimal.valueOf(3600L), 10, RoundingMode.HALF_UP);
-        BigDecimal totalAmount = hourlyRate.multiply(durationHours).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal totalAmount = hourlyRate.multiply(durationHours).setScale(0, RoundingMode.HALF_UP);
 
         booking.setEndTime(endTime);
         booking.setDurationSeconds(durationSeconds);
@@ -186,15 +186,16 @@ public class BookingServiceImpl implements BookingService {
         payment.setBooking(saved);
         payment.setAmount(totalAmount);
         payment.setCurrency("INR");
-        BigDecimal feePercent = paymentProperties.platformFeePercent();
+        BigDecimal feePercent = paymentProperties.platformFeePercent().setScale(2, RoundingMode.HALF_UP);
         BigDecimal platformFeeAmount = totalAmount
                 .multiply(feePercent)
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-        BigDecimal mentorAmount = totalAmount.subtract(platformFeeAmount).setScale(2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+        BigDecimal mentorAmount = totalAmount.subtract(platformFeeAmount).setScale(0, RoundingMode.HALF_UP);
         payment.setPlatformFeePercent(feePercent);
         payment.setPlatformFeeAmount(platformFeeAmount);
         payment.setMentorAmount(mentorAmount);
         payment.setStatus(PaymentStatus.INITIATED);
+        payment.setProvider("cashfree");
         payment.setPaymentReference("pay_" + saved.getId().toString().replace("-", ""));
         Payment savedPayment = paymentRepository.save(payment);
 

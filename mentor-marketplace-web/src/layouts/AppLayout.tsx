@@ -2,14 +2,20 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { User } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SessionExpiryWatcher } from "@/components/SessionExpiryWatcher";
-import { clearStoredSession, getStoredAccessToken } from "@/lib/sessionUser";
-import { isAccessTokenExpired } from "@/lib/sessionExpiry";
+import { clearFindMentorPrefs } from "@/lib/findMentorPrefs";
+import {
+  clearStoredSession,
+  getStoredAccessToken,
+  getStoredRoles,
+} from "@/lib/sessionUser";
+import { hasPortalAdminRole, isAccessTokenExpired } from "@/lib/sessionExpiry";
 
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const token = getStoredAccessToken();
   const signedIn = !!token && !isAccessTokenExpired(token);
+  const portalAdmin = signedIn && hasPortalAdminRole(getStoredRoles());
   const isSimpleLayoutRoute =
     location.pathname === "/" ||
     location.pathname === "/login" ||
@@ -34,7 +40,9 @@ export function AppLayout() {
     location.pathname === "/study-partner" ||
     location.pathname === "/video-session" ||
     /^\/bookings\/[^/]+\/confirm$/.test(location.pathname) ||
-    /^\/bookings\/[^/]+\/video-session$/.test(location.pathname);
+    /^\/bookings\/[^/]+\/session$/.test(location.pathname) ||
+    /^\/bookings\/[^/]+\/video-session$/.test(location.pathname) ||
+    /^\/sessions\/[^/]+$/.test(location.pathname);
 
   if (isSimpleLayoutRoute) {
     return (
@@ -47,7 +55,7 @@ export function AppLayout() {
 
   function signOut() {
     clearStoredSession();
-    navigate("/", { replace: true });
+    navigate(portalAdmin ? "/admin/login" : "/", { replace: true });
   }
 
   return (
@@ -69,6 +77,23 @@ export function AppLayout() {
               Home
             </Link>
             {signedIn ? (
+              portalAdmin ? (
+                <>
+                  <Link
+                    to="/admin/kyc"
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"
+                  >
+                    KYC review
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={signOut}
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
               <>
                 <Link
                   to="/profiles"
@@ -84,6 +109,7 @@ export function AppLayout() {
                 </Link>
                 <Link
                   to="/find-mentor"
+                  onClick={() => clearFindMentorPrefs()}
                   className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"
                 >
                   Learn
@@ -104,6 +130,7 @@ export function AppLayout() {
                   Sign out
                 </button>
               </>
+              )
             ) : (
               <>
                 <Link

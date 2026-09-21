@@ -14,10 +14,15 @@ import {
   Video,
 } from "lucide-react";
 import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
+import { MentorGoogleCalendarPanel } from "@/components/MentorGoogleCalendarPanel";
 import { normalizeApiError } from "@/lib/apiError";
-import { getStoredAccessToken } from "@/lib/sessionUser";
+import { clearFindMentorPrefs, saveFindMentorPrefs, setRematchRequestId } from "@/lib/findMentorPrefs";
+import { prefsFromExistingRequest } from "@/lib/prefsFromExistingRequest";
+import { getStoredAccessToken, getStoredRoles } from "@/lib/sessionUser";
+import { hasPortalAdminRole } from "@/lib/sessionExpiry";
 import { endpoints, httpClient } from "@/services/api";
 import type {
+  DashboardLearningRequestSummary,
   LearningRequestResponse,
   UserDashboardResponse,
 } from "@/types";
@@ -87,10 +92,38 @@ export function DashboardPage() {
     return () => window.clearInterval(id);
   }, []);
 
+  function startFreshFindMentor() {
+    clearFindMentorPrefs();
+    setRematchRequestId(null);
+    navigate("/find-mentor");
+  }
+
+  async function findMentorsForRequest(session: DashboardLearningRequestSummary) {
+    let source: DashboardLearningRequestSummary | LearningRequestResponse = session;
+    try {
+      const { data } = await httpClient.get<LearningRequestResponse[]>(
+        endpoints.requestsMe
+      );
+      const full = data.find((r) => r.id === session.id);
+      if (full) source = full;
+    } catch {
+      /* use dashboard summary */
+    }
+
+    const prefs = prefsFromExistingRequest(source);
+    saveFindMentorPrefs(prefs);
+    setRematchRequestId(session.id);
+    navigate("/find-mentor?step=matches&rematch=1");
+  }
+
   useEffect(() => {
     if (!getStoredAccessToken()) {
       setLoading(false);
       setError("Sign in to view your dashboard.");
+      return;
+    }
+    if (hasPortalAdminRole(getStoredRoles())) {
+      navigate("/admin/kyc", { replace: true });
       return;
     }
     let cancelled = false;
@@ -439,7 +472,7 @@ export function DashboardPage() {
                 </h2>
                 <button
                   type="button"
-                  onClick={() => navigate("/find-mentor")}
+                  onClick={startFreshFindMentor}
                   className="flex w-full items-center gap-3 rounded-2xl border border-[#243B8F]/15 bg-white p-4 transition-colors hover:border-[#243B8F]/40"
                 >
                   <Search className="h-5 w-5 text-[#243B8F]" />
@@ -526,7 +559,7 @@ export function DashboardPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => navigate("/find-mentor")}
+                          onClick={() => void findMentorsForRequest(session)}
                           className="w-full rounded-xl bg-[#243B8F] py-2.5 text-sm font-medium text-white transition hover:bg-[#101A5C]"
                         >
                           Find another mentor
@@ -566,6 +599,8 @@ export function DashboardPage() {
                   </p>
                 </div>
               </div>
+
+              {data.mentor ? <MentorGoogleCalendarPanel /> : null}
 
               {data.mentor && data.mentor.onboardingStatus !== "COMPLETED" ? (
                 <div className="rounded-2xl border border-[#243B8F]/20 bg-[#243B8F]/5 p-4">

@@ -163,9 +163,33 @@ export interface UserSelfKycQueueItem {
   kycStatus: string;
 }
 
+export interface MentorKycQueueItem {
+  mentorId: string;
+  userId: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phoneCountryCode: string | null;
+  phoneNational: string | null;
+  hasRealPhone: boolean;
+  panNumber: string | null;
+  aadhaarNumber: string | null;
+  panLast4: string | null;
+  aadhaarLast4: string | null;
+  hasPanDocument: boolean;
+  hasAadhaarDocument: boolean;
+  panDocumentContentType: string | null;
+  aadhaarDocumentContentType: string | null;
+  panDocumentUrl: string | null;
+  aadhaarDocumentUrl: string | null;
+  verificationStatus: string;
+  onboardingStatus: string | null;
+}
+
 export interface PendingKycResponse {
   parentGuardianSubmissions: ParentKycQueueItem[];
   adultSelfSubmissions: UserSelfKycQueueItem[];
+  mentorSubmissions: MentorKycQueueItem[];
 }
 
 export interface CreateLearningRequestPayload {
@@ -281,6 +305,117 @@ export interface PricingPackage {
   isActive: boolean;
 }
 
+export type LearningPackageType =
+  | "SINGLE"
+  | "STARTER"
+  | "PROGRESS"
+  | "COMMITMENT";
+
+export interface PublicLearningPackage {
+  packageType: LearningPackageType;
+  displayName: string;
+  learnerLabel: string;
+  classCount: number;
+  discountPercent: number;
+  learnerPaidAmount: number;
+  learnerPricePerClass: number;
+  savingsAmount: number;
+  validityDays: number;
+  currency: "INR" | string;
+}
+
+export interface MentorPackageOffering {
+  packageType: LearningPackageType;
+  displayName: string;
+  classCount: number;
+  discountPercent: number;
+  enabled: boolean;
+  baseHourlyRate: number;
+  basePackageValue?: number;
+  learnerPaidAmount: number;
+  learnerPricePerClass: number;
+  platformCommissionAmount?: number;
+  mentorPayoutAmount: number;
+  mentorPayoutPerClass: number;
+  savingsAmount: number;
+  validityDays: number;
+}
+
+export interface MentorPayoutProfile {
+  mentorId: string;
+  vendorStatus: string;
+  cashfreeVendorId: string | null;
+  accountHolderName: string | null;
+  bankAccountMasked: string | null;
+  bankIfsc: string | null;
+  upiVpaMasked: string | null;
+  panLast4: string | null;
+  settlementReady: boolean;
+  failureReason: string | null;
+  updatedAt: string | null;
+}
+
+export interface CheckoutSession {
+  paymentId: string;
+  paymentReference: string;
+  providerOrderId: string | null;
+  paymentSessionId: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  cashfreeMode: "sandbox" | "production" | string;
+  cashfreeEnabled: boolean;
+  returnUrl: string;
+}
+
+export interface PaymentVerifyResult {
+  paymentId: string;
+  paymentReference: string;
+  status: string;
+  amount: number;
+  currency: string;
+  confirmedAt: string | null;
+  purchaseId: string | null;
+  remainingClassCount: number | null;
+  message: string;
+}
+
+export interface PurchasedLearningPackage {
+  id: string;
+  mentorId: string;
+  mentorName: string;
+  menteeId: string;
+  menteeName: string;
+  packageType: LearningPackageType;
+  displayName: string;
+  purchasedClassCount: number;
+  remainingClassCount: number;
+  completedClassCount: number;
+  status: string;
+  purchasedAt: string | null;
+  expiresAt: string | null;
+  learnerPaidAmount: number;
+  savingsAmount: number;
+  mentorPayoutAmount?: number | null;
+  baseHourlyRateSnapshot?: number | null;
+}
+
+export interface PackagePurchaseOrder {
+  purchaseId: string;
+  paymentId: string;
+  paymentReference: string;
+  mentorId: string;
+  packageType: LearningPackageType;
+  displayName: string;
+  classCount: number;
+  learnerPaidAmount: number;
+  savingsAmount: number;
+  validityDays: number;
+  status: string;
+  expiresAtPreview: string | null;
+  currency: string;
+}
+
 export interface Availability {
   slotId: string;
   startTime: string;
@@ -329,6 +464,7 @@ export type MentorDetailData = MentorSearchItem & {
   teachingMode?: string | null;
   nonAcademicTrack?: boolean;
   hasShowcase?: boolean;
+  learningPackages?: PublicLearningPackage[];
 };
 
 export interface MentorDetailResponse {
@@ -355,30 +491,115 @@ export interface PricingBreakdown {
   currency: "INR";
 }
 
+export type MeetingProvider = "GOOGLE_MEET";
+
+export type SessionReportCategory =
+  | "inappropriate_behaviour"
+  | "harassment"
+  | "safety_concern"
+  | "off_platform_communication"
+  | "technical_issue"
+  | "other";
+
+export interface SessionJoinWindow {
+  serverNow: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  opensAt: string;
+  closesAt: string;
+  durationMinutes: number;
+  canJoinByTime: boolean;
+  reason: string;
+}
+
 export interface Booking {
   bookingId: string;
   menteeId: string;
   mentorId: string;
-  packageId: string;
+  packageId: string | null;
+  purchasedLearningPackageId?: string | null;
   bookingType: BookingType;
   sessionMode: SessionMode;
   status: BookingStatus;
   startTime: string | null;
   endTime: string | null;
+  scheduledStartTime?: string | null;
   pricing: PricingBreakdown;
   sessionStartOtpIssuedAt?: string | null;
   sessionStartOtpExpiresAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  meetingProvider?: MeetingProvider | string | null;
+  meetingUrl?: string | null;
+  hasMeetingLink?: boolean;
+  mentorJoinedAt?: string | null;
+  menteeJoinedAt?: string | null;
+  mentorDisplayName?: string | null;
+  menteeDisplayName?: string | null;
+  topic?: string | null;
+  viewerRole?: SessionActorRole | null;
+  joinWindow?: SessionJoinWindow | null;
+  canJoinClass?: boolean;
+  joinBlockedReason?: string | null;
+  canManageMeetingLink?: boolean;
+  canMarkComplete?: boolean;
+  recordingsNote?: string | null;
+  calendarSyncStatus?: string | null;
+  calendarSyncError?: string | null;
+  calendarSynced?: boolean;
+  meetReady?: boolean;
+  googleCalendarHtmlLink?: string | null;
+  canViewGoogleCalendar?: boolean;
+  canRetryCalendarSync?: boolean;
+  classFullyReady?: boolean;
 }
 
 export interface BookingEnvelope {
   data: Booking;
 }
 
+export interface MeetingLinkRequest {
+  meetingUrl: string;
+}
+
+export interface JoinSessionData {
+  bookingId: string;
+  status: string;
+  canJoin: boolean;
+  joinBlockedReason?: string | null;
+  meetingUrl?: string | null;
+  joinedAt?: string | null;
+  serverNow: string;
+}
+
+export interface JoinSessionEnvelope {
+  data: JoinSessionData;
+}
+
+export interface CompleteSessionRequest {
+  actorRole: SessionActorRole;
+}
+
+export interface SessionReportRequest {
+  category: SessionReportCategory | string;
+  details?: string;
+}
+
+export interface SessionReportData {
+  reportId: string;
+  bookingId: string;
+  category: string;
+  status: string;
+}
+
+export interface SessionReportEnvelope {
+  data: SessionReportData;
+}
+
 export interface CreateBookingRequest {
   mentorId: string;
-  packageId: string;
+  packageId?: string;
+  purchasedLearningPackageId?: string;
   bookingType: BookingType;
   sessionMode: SessionMode;
   scheduledStartTime?: string;
@@ -402,4 +623,61 @@ export interface SessionStartData {
 
 export interface SessionStartEnvelope {
   data: SessionStartData;
+}
+
+export interface GoogleCalendarConnection {
+  status: string;
+  googleEmail?: string | null;
+  selectedCalendarId?: string | null;
+  scopesGranted?: string | null;
+  connectedAt?: string | null;
+  lastError?: string | null;
+  connected: boolean;
+  requiresReauth: boolean;
+}
+
+export interface GoogleCalendarConnectionEnvelope {
+  data: GoogleCalendarConnection;
+}
+
+export interface GoogleCalendarConnectUrlData {
+  authorizationUrl: string;
+  state: string;
+}
+
+export interface GoogleCalendarConnectUrlEnvelope {
+  data: GoogleCalendarConnectUrlData;
+}
+
+export interface WeeklyAvailabilityWindow {
+  id: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  sessionDurationMinutes: number;
+  bufferMinutes: number;
+  active: boolean;
+}
+
+export interface WeeklyAvailabilityData {
+  timezone: string;
+  windows: WeeklyAvailabilityWindow[];
+}
+
+export interface WeeklyAvailabilityEnvelope {
+  data: WeeklyAvailabilityData;
+}
+
+export interface BookableSlot {
+  startTime: string;
+  endTime: string;
+}
+
+export interface BookableSlotsData {
+  mentorId: string;
+  from: string;
+  to: string;
+  sessionDurationMinutes: number;
+  slots: BookableSlot[];
 }

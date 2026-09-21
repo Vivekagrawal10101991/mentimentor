@@ -1,5 +1,6 @@
 package com.mentormarketplace.mentor.dto.contract;
 
+import com.mentormarketplace.learningpackage.dto.PublicLearningPackageData;
 import com.mentormarketplace.user.dto.contract.LocationData;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -14,6 +15,7 @@ public record MentorDetailData(
         int totalSessions,
         List<ExpertiseContract> expertise,
         List<PricingPackageContract> pricingPackages,
+        List<PublicLearningPackageData> learningPackages,
         boolean isAvailableNow,
         Instant nextAvailableAt,
         LocationData location,

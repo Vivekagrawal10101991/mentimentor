@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { navigateBack } from "@/lib/navigateBack";
 
 interface MobileHeaderProps {
   title: string;
@@ -8,6 +9,7 @@ interface MobileHeaderProps {
 
 export function MobileHeader({ title, showBack }: MobileHeaderProps) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   return (
     <header className="sticky top-0 z-40 border-b border-gray-200 bg-white">
@@ -15,7 +17,9 @@ export function MobileHeader({ title, showBack }: MobileHeaderProps) {
         {showBack ? (
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              navigateBack(navigate, { fallback: "/", locationKey: location.key })
+            }
             className="flex h-10 w-10 items-center justify-center rounded-xl text-gray-700 transition-colors hover:bg-gray-100"
             aria-label="Go back"
           >

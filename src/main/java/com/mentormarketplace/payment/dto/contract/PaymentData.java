@@ -6,6 +6,7 @@ import java.util.UUID;
 public record PaymentData(
         UUID paymentId,
         UUID bookingId,
+        UUID learningPackagePurchaseId,
         UUID payerUserId,
         int amount,
         String currency,

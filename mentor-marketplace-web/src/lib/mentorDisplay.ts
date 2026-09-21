@@ -1,9 +1,8 @@
 import type { Expertise, Location, PricingPackage } from "@/types";
 
 /** Fallback label when API omits display names. */
-export function mentorDisplayName(mentorId: string): string {
-  const hex = mentorId.replace(/-/g, "");
-  return `Mentor ${hex.slice(0, 8)}`;
+export function mentorDisplayName(_mentorId?: string): string {
+  return "Mentor";
 }
 
 /** Gross amount in paise → INR string (no /hr). */

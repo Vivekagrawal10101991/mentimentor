@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   Award,
   Calendar,
-  Home,
   IndianRupee,
   MapPin,
   MessageCircle,
   Star,
   Video,
 } from "lucide-react";
+import { LearningPackagePicker } from "@/components/learning/LearningPackagePicker";
 import { normalizeApiError } from "@/lib/apiError";
 import {
   expertiseLine,
@@ -18,6 +18,8 @@ import {
   formatLocation,
   initialsFromName,
 } from "@/lib/mentorDisplay";
+import { formatExpiryDate, formatInrRupees } from "@/lib/money";
+import { navigateBack } from "@/lib/navigateBack";
 import { getStoredUserId } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
@@ -25,8 +27,11 @@ import type {
   BookingEnvelope,
   BookingType,
   CreateBookingRequest,
+  LearningPackageType,
   MentorDetailData,
   MentorDetailResponse,
+  PublicLearningPackage,
+  PurchasedLearningPackage,
   SessionMode,
 } from "@/types";
 
@@ -59,8 +64,14 @@ function statusClass(status: string) {
 
 export function BookingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { mentorId } = useParams<{ mentorId: string }>();
+  const [searchParams] = useSearchParams();
   const validId = mentorId && UUID_RE.test(mentorId);
+
+  function goBack() {
+    navigateBack(navigate, { fallback: "/", locationKey: location.key });
+  }
 
   const [mentor, setMentor] = useState<MentorDetailData | null>(null);
   const [mentorLoading, setMentorLoading] = useState(true);
@@ -75,6 +86,14 @@ export function BookingPage() {
 
   const [packageId, setPackageId] = useState<string>("");
   const [sessionMode, setSessionMode] = useState<SessionMode>("video");
+
+  const [learningPackages, setLearningPackages] = useState<PublicLearningPackage[]>([]);
+  const [selectedLearningType, setSelectedLearningType] = useState<LearningPackageType | null>(
+    null
+  );
+  const [activePurchases, setActivePurchases] = useState<PurchasedLearningPackage[]>([]);
+  const [usePackageId, setUsePackageId] = useState<string | null>(null);
+  const [purchaseLoading, setPurchaseLoading] = useState(false);
 
   const [minScheduleLocal, setMinScheduleLocal] = useState("");
   useEffect(() => {
@@ -96,15 +115,49 @@ export function BookingPage() {
     setMentorLoading(true);
     setMentorError(null);
 
-    httpClient
-      .get<MentorDetailResponse>(endpoints.mentorById(mentorId))
-      .then((res) => {
-        if (!cancelled) {
-          const detail = res.data.data;
-          setMentor(detail);
-          const pid = defaultPackageId(detail);
-          if (pid) setPackageId(pid);
-          setSessionMode(defaultSessionMode(detail));
+    Promise.all([
+      httpClient.get<MentorDetailResponse>(endpoints.mentorById(mentorId)),
+      httpClient
+        .get<{ data: PublicLearningPackage[] }>(endpoints.mentorLearningPackages(mentorId))
+        .catch(() => ({ data: { data: [] as PublicLearningPackage[] } })),
+      menteeId
+        ? httpClient
+            .get<{ data: PurchasedLearningPackage[] }>(endpoints.learningPackagesMy)
+            .catch(() => ({ data: { data: [] as PurchasedLearningPackage[] } }))
+        : Promise.resolve({ data: { data: [] as PurchasedLearningPackage[] } }),
+    ])
+      .then(([mentorRes, pkgRes, myPkgRes]) => {
+        if (cancelled) return;
+        const detail = mentorRes.data.data;
+        setMentor(detail);
+        const pid = defaultPackageId(detail);
+        if (pid) setPackageId(pid);
+        setSessionMode(defaultSessionMode(detail));
+
+        const embedded = detail.learningPackages ?? [];
+        const pkgs =
+          embedded.length > 0
+            ? embedded
+            : (pkgRes.data?.data ?? []);
+        setLearningPackages(pkgs);
+        const preselect = searchParams.get("packageType")?.toUpperCase() as
+          | LearningPackageType
+          | undefined;
+        if (preselect && pkgs.some((p) => p.packageType === preselect)) {
+          setSelectedLearningType(preselect);
+        } else if (pkgs.length > 0) {
+          setSelectedLearningType(pkgs[0].packageType);
+        }
+
+        const mine = (myPkgRes.data.data ?? []).filter(
+          (p) =>
+            p.mentorId === mentorId &&
+            p.status === "ACTIVE" &&
+            p.remainingClassCount > 0
+        );
+        setActivePurchases(mine);
+        if (mine.length > 0) {
+          setUsePackageId(mine[0].id);
         }
       })
       .catch((err) => {
@@ -120,12 +173,22 @@ export function BookingPage() {
     return () => {
       cancelled = true;
     };
-  }, [mentorId, validId]);
+  }, [mentorId, validId, menteeId, searchParams]);
 
   const activePackages = useMemo(() => {
     if (!mentor) return [];
     return mentor.pricingPackages.filter((p) => p.isActive);
   }, [mentor]);
+
+  const selectedLearningPackage = useMemo(
+    () => learningPackages.find((p) => p.packageType === selectedLearningType) ?? null,
+    [learningPackages, selectedLearningType]
+  );
+
+  const activePurchase = useMemo(
+    () => activePurchases.find((p) => p.id === usePackageId) ?? activePurchases[0] ?? null,
+    [activePurchases, usePackageId]
+  );
 
   function toInstantIso(localDatetime: string): string | null {
     if (!localDatetime.trim()) return null;
@@ -134,8 +197,14 @@ export function BookingPage() {
     return d.toISOString();
   }
 
-  async function submitBooking(bookingType: BookingType) {
-    if (!mentorId || !menteeId || !mentor || bookingLoading || !packageId) return;
+  async function submitBooking(
+    bookingType: BookingType,
+    opts?: { redeemPackageId?: string }
+  ) {
+    if (!mentorId || !menteeId || !mentor || bookingLoading) return;
+
+    const redeemId = opts?.redeemPackageId;
+    if (!redeemId && !packageId) return;
 
     let scheduledStartTime: string | undefined;
     if (bookingType === "scheduled") {
@@ -157,9 +226,11 @@ export function BookingPage() {
 
     const payload: CreateBookingRequest = {
       mentorId,
-      packageId,
       bookingType,
       sessionMode,
+      ...(redeemId
+        ? { purchasedLearningPackageId: redeemId }
+        : { packageId }),
       ...(bookingType === "scheduled" && scheduledStartTime
         ? { scheduledStartTime }
         : {}),
@@ -172,10 +243,73 @@ export function BookingPage() {
         { headers: { "Idempotency-Key": crypto.randomUUID() } }
       );
       setBookingResult(data.data);
+      if (redeemId) {
+        setActivePurchases((prev) =>
+          prev
+            .map((p) =>
+              p.id === redeemId
+                ? {
+                    ...p,
+                    remainingClassCount: Math.max(0, p.remainingClassCount - 1),
+                    completedClassCount: p.completedClassCount + 1,
+                    status:
+                      p.remainingClassCount <= 1 ? "EXHAUSTED" : p.status,
+                  }
+                : p
+            )
+            .filter((p) => p.remainingClassCount > 0 && p.status === "ACTIVE")
+        );
+      }
     } catch (err) {
       setBookingError(normalizeApiError(err));
     } finally {
       setBookingLoading(false);
+    }
+  }
+
+  async function purchaseSelectedPackage() {
+    if (!mentorId || !menteeId || !selectedLearningPackage || purchaseLoading) return;
+    setPurchaseLoading(true);
+    setBookingError(null);
+    try {
+      const { data } = await httpClient.post<{
+        data: {
+          purchaseId: string;
+          paymentId: string;
+          learnerPaidAmount: number;
+          displayName: string;
+          classCount: number;
+          savingsAmount: number;
+          validityDays: number;
+        };
+      }>(
+        endpoints.learningPackagesPurchase,
+        {
+          mentorId,
+          packageType: selectedLearningPackage.packageType,
+        },
+        { headers: { "Idempotency-Key": crypto.randomUUID() } }
+      );
+      const order = data.data;
+      const perClass =
+        order.classCount > 0
+          ? Math.round(order.learnerPaidAmount / order.classCount)
+          : selectedLearningPackage.learnerPricePerClass;
+      const params = new URLSearchParams({
+        paymentId: order.paymentId,
+        amount: String(order.learnerPaidAmount),
+        mentorId,
+        name: order.displayName || selectedLearningPackage.displayName,
+        classes: String(order.classCount || selectedLearningPackage.classCount),
+        perClass: String(perClass),
+        savings: String(order.savingsAmount ?? selectedLearningPackage.savingsAmount ?? 0),
+        validity: String(order.validityDays || selectedLearningPackage.validityDays),
+      });
+      navigate(`/learning-packages/${order.purchaseId}/payment?${params.toString()}`);
+    } catch (err) {
+      setBookingError(normalizeApiError(err));
+    } finally {
+      setPurchaseLoading(false);
     }
   }
 
@@ -184,9 +318,9 @@ export function BookingPage() {
       <div className="mx-auto max-w-lg px-4 py-6">
         <div className="alert-error">
           <p className="font-semibold text-rose-900">Invalid mentor</p>
-          <Link to="/" className="link-subtle mt-3 inline-block text-sm">
-            Back to search
-          </Link>
+          <button type="button" onClick={goBack} className="link-subtle mt-3 inline-block text-sm">
+            Go back
+          </button>
         </div>
       </div>
     );
@@ -203,282 +337,242 @@ export function BookingPage() {
   if (mentorError || !mentor) {
     return (
       <div className="mx-auto max-w-lg px-4 py-6">
-        <div className="alert-error" role="alert">
-          {mentorError ?? "Unable to load mentor."}
+        <div className="alert-error">
+          <p className="font-semibold text-rose-900">{mentorError || "Mentor not found"}</p>
+          <button type="button" onClick={goBack} className="link-subtle mt-3 inline-block text-sm">
+            Go back
+          </button>
         </div>
       </div>
     );
   }
 
-  const mentorName = mentor.fullName || "Mentor";
-
   return (
-    <div className="min-h-screen bg-slate-50 pb-28">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-4">
-        <div className="mx-auto flex w-full max-w-4xl items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
-          >
-            Back
-          </button>
-          <h1 className="text-base font-semibold text-slate-900">Mentor Profile</h1>
-        </div>
-      </header>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+      <button type="button" onClick={goBack} className="link-back inline-flex items-center gap-1 text-sm">
+        <span aria-hidden>←</span> Back
+      </button>
 
-      <div className="mx-auto max-w-4xl space-y-3 px-4 py-6">
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6">
-          <div className="mb-4 flex items-start gap-4">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-500">
-              <span className="text-3xl font-bold text-white">
-                {initialsFromName(mentorName)}
+      <section className="card-surface overflow-hidden p-6">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-lg font-bold text-primary">
+            {initialsFromName(mentor.fullName)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-bold text-slate-900">{mentor.fullName}</h1>
+            <p className="mt-1 text-sm text-slate-600">{mentor.headline}</p>
+            <div className="mt-3 flex flex-wrap gap-3 text-sm text-slate-600">
+              <span className="inline-flex items-center gap-1">
+                <Star className="h-4 w-4 text-amber-500" /> {mentor.rating}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Award className="h-4 w-4" /> {mentor.totalSessions} sessions
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-4 w-4" /> {formatLocation(mentor.location)}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <IndianRupee className="h-4 w-4" />
+                {formatCheapestActivePackage(mentor.pricingPackages)}
               </span>
             </div>
-            <div className="flex-1">
-              <div className="mb-2 flex items-center gap-2">
-                <h2 className="text-xl font-bold text-slate-900">{mentorName}</h2>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
-                  Verified
-                </span>
-              </div>
-              <p className="mb-2 text-slate-600">{mentor.headline || "Expert Mentor"}</p>
-              {mentor.hasShowcase || mentor.nonAcademicTrack ? (
-                <Link
-                  to={`/mentors/${mentor.mentorId}/showcase`}
-                  className="mb-2 inline-flex text-sm text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  View intro & work →
-                </Link>
-              ) : null}
-              <div className="flex flex-wrap gap-2">
-                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700">
-                  KYC
-                </span>
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-                  Parent Approved
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-4 flex items-center gap-6">
-            <div className="text-center">
-              <p className="text-2xl font-bold text-slate-900">
-                {Number.isFinite(Number(mentor.rating))
-                  ? Number(mentor.rating).toFixed(1)
-                  : "—"}
-              </p>
-              <p className="flex items-center gap-0.5 text-xs text-slate-500">
-                <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" />
-                Rating
-              </p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-slate-900">
-                {mentor.totalSessions.toLocaleString()}
-              </p>
-              <p className="text-xs text-slate-500">Sessions</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-slate-900">8+</p>
-              <p className="text-xs text-slate-500">Years Exp</p>
-            </div>
-            <div className="ml-auto text-center">
-              <p className="flex items-center text-2xl font-bold text-indigo-600">
-                <IndianRupee className="h-5 w-5" />
-                {formatCheapestActivePackage(mentor.pricingPackages).replace(/[^\d]/g, "") || "0"}
-              </p>
-              <p className="text-xs text-slate-500">per hour</p>
-            </div>
+            <p className="mt-2 text-sm text-slate-500">
+              {mentor.expertise[0] ? expertiseLine(mentor.expertise[0]) : null}
+            </p>
           </div>
         </div>
+      </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5">
-          <h3 className="mb-3 font-semibold text-slate-900">About</h3>
-          <p className="text-sm leading-relaxed text-slate-700">
-            {mentor.bio || "No biography shared yet."}
+      {activePurchase ? (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50/80 px-5 py-5 space-y-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+              Use my package
+            </p>
+            <h2 className="mt-1 text-lg font-semibold text-emerald-950">
+              {activePurchase.displayName} Package
+            </h2>
+            <p className="text-sm text-emerald-900/80">
+              {activePurchase.remainingClassCount} classes remaining · Expires on{" "}
+              {formatExpiryDate(activePurchase.expiresAt)}
+            </p>
+          </div>
+          {activePurchases.length > 1 ? (
+            <select
+              className="select-modern"
+              value={usePackageId ?? ""}
+              onChange={(e) => setUsePackageId(e.target.value)}
+            >
+              {activePurchases.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.displayName} · {p.remainingClassCount} left
+                </option>
+              ))}
+            </select>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={bookingLoading || !menteeId}
+              onClick={() =>
+                submitBooking("instant", { redeemPackageId: activePurchase.id })
+              }
+            >
+              <Video className="h-4 w-4" /> Schedule session now
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {learningPackages.length > 0 ? (
+        <section className="card-surface space-y-4 p-6">
+          <LearningPackagePicker
+            packages={learningPackages}
+            selectedType={selectedLearningType}
+            onSelect={(pkg) => setSelectedLearningType(pkg.packageType)}
+          />
+          {selectedLearningPackage ? (
+            <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <p>
+                <strong>{selectedLearningPackage.displayName}</strong> —{" "}
+                {formatInrRupees(selectedLearningPackage.learnerPaidAmount)} for{" "}
+                {selectedLearningPackage.classCount}{" "}
+                {selectedLearningPackage.classCount === 1 ? "class" : "classes"}
+                {selectedLearningPackage.savingsAmount > 0
+                  ? ` · save ${formatInrRupees(selectedLearningPackage.savingsAmount)}`
+                  : ""}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Valid {selectedLearningPackage.validityDays} days after purchase. Amount is
+                calculated by the server.
+              </p>
+              <button
+                type="button"
+                className="btn-primary mt-3"
+                disabled={purchaseLoading || !menteeId}
+                onClick={() => void purchaseSelectedPackage()}
+              >
+                {purchaseLoading ? "Creating order…" : "Continue to payment"}
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="card-surface space-y-4 p-6">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">Single session booking</h2>
+          <p className="text-sm text-slate-600">
+            Book one class without a package. Session billing still uses the existing flow.
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5">
-          <h3 className="mb-3 font-semibold text-slate-900">Subjects</h3>
-          <div className="flex flex-wrap gap-2">
-            {mentor.expertise?.length ? (
-              mentor.expertise.map((subject, idx) => (
-                <span
-                  key={`${subject.categoryId}-${subject.subcategoryId}-${idx}`}
-                  className="rounded-full bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700"
-                >
-                  {expertiseLine(subject)}
-                </span>
-              ))
-            ) : (
-              <span className="text-sm text-slate-500">No subjects listed</span>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5">
-          <h3 className="mb-3 font-semibold text-slate-900">Available For</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex items-center gap-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3">
-              <Video className="h-5 w-5 text-indigo-600" />
-              <span className="text-sm font-medium text-indigo-900">
-                {mentor.modalities.includes("video") ? "Online Sessions" : "Video off"}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3">
-              <Home className="h-5 w-5 text-indigo-600" />
-              <span className="text-sm font-medium text-indigo-900">
-                Mentor Place
-              </span>
-            </div>
-          </div>
-          <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-            <MapPin className="h-4 w-4" />
-            <span>{formatLocation(mentor.location)}</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5">
-          <h3 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-            <Award className="h-5 w-5 text-purple-600" />
-            Achievements
-          </h3>
-          <ul className="space-y-2 text-sm text-slate-700">
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 text-green-600">✓</span>
-              <span>Active mentor with completed sessions on the platform.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 text-green-600">✓</span>
-              <span>Maintains profile availability and updated expertise.</span>
-            </li>
-            <li className="flex items-start gap-2">
-              <span className="mt-0.5 text-green-600">✓</span>
-              <span>Supports secure booking and verified identity checks.</span>
-            </li>
-          </ul>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5">
-          <h3 className="mb-3 font-semibold text-slate-900">Book options</h3>
-          {!menteeId ? (
-            <div className="alert-warn">
-              <p className="font-semibold">Sign in to book</p>
-              <p className="mt-1 text-amber-900/90">
-                Log in with OTP so we can create a booking on your account.
-              </p>
-              <Link to="/login" className="link-subtle mt-4 inline-block text-sm">
-                Go to login
-              </Link>
-            </div>
-          ) : activePackages.length === 0 ? (
-            <p className="alert-error text-rose-800">
-              This mentor has no active pricing packages right now.
-            </p>
-          ) : (
-            <div className="space-y-3">
-              <select
-                value={packageId}
-                onChange={(e) => setPackageId(e.target.value)}
-                className="select-modern"
-              >
-                {activePackages.map((p) => (
-                  <option key={p.packageId} value={p.packageId}>
-                    {formatInrPaise(p.priceAmount)} · {p.durationMinutes} min
-                  </option>
-                ))}
-              </select>
-              <select
-                value={sessionMode}
-                onChange={(e) => setSessionMode(e.target.value as SessionMode)}
-                className="select-modern"
-              >
-                {mentor.modalities.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="datetime-local"
-                value={scheduleLocal}
-                min={minScheduleLocal || undefined}
-                onChange={(e) => setScheduleLocal(e.target.value)}
-                className="input-datetime-modern"
-              />
-              <button
-                type="button"
-                onClick={() => submitBooking("scheduled")}
-                disabled={bookingLoading || !packageId}
-                className="w-full rounded-xl border border-slate-300 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {bookingLoading ? "Booking..." : "Schedule for Later"}
-              </button>
-            </div>
-          )}
-
-          {bookingError && (
-            <p className="alert-error mt-4" role="alert">
-              {bookingError}
-            </p>
-          )}
-          {bookingResult && (
-            <div className="mt-4 space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-              <p className="font-semibold">Booking created</p>
-              <p className="font-mono text-xs">
-                {bookingResult.bookingId} · {bookingResult.bookingType} ·{" "}
-                <span className={`rounded-full px-2 py-0.5 ${statusClass(bookingResult.status)}`}>
-                  {bookingResult.status}
-                </span>
-              </p>
-              <p>
-                Payable: {formatInrPaise(bookingResult.pricing.payableAmount)}{" "}
-                {bookingResult.pricing.currency}
-              </p>
-              <p className="flex flex-wrap gap-x-5 gap-y-2 pt-2">
-                <Link
-                  to={`/bookings/${bookingResult.bookingId}/payment?amountPaise=${encodeURIComponent(String(bookingResult.pricing.payableAmount))}`}
-                  className="link-subtle text-sm"
-                >
-                  Pay for session
-                </Link>
-                <Link
-                  to={`/bookings/${bookingResult.bookingId}/start-session`}
-                  className="link-subtle text-sm"
-                >
-                  Start session
-                </Link>
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="fixed bottom-0 left-0 right-0 border-t border-slate-200 bg-white p-4 shadow-lg">
-        <div className="mx-auto flex max-w-4xl gap-3">
-          <button
-            type="button"
-            className="flex h-12 flex-1 items-center justify-center rounded-xl border border-indigo-300 text-slate-700 transition hover:bg-slate-50"
-            onClick={() => navigate("/profiles")}
+        <label className="block text-sm font-medium text-slate-700">
+          Session package
+          <select
+            className="select-modern mt-1"
+            value={packageId}
+            onChange={(e) => setPackageId(e.target.value)}
           >
-            <MessageCircle className="mr-2 h-5 w-5" />
-            Message
-          </button>
+            {activePackages.map((p) => (
+              <option key={p.packageId} value={p.packageId}>
+                {p.durationMinutes} min · {formatInrPaise(p.priceAmount)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block text-sm font-medium text-slate-700">
+          Mode
+          <select
+            className="select-modern mt-1"
+            value={sessionMode}
+            onChange={(e) => setSessionMode(e.target.value as SessionMode)}
+          >
+            {(mentor.modalities.length ? mentor.modalities : ["video"]).map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block text-sm font-medium text-slate-700">
+          Schedule (optional)
+          <input
+            type="datetime-local"
+            className="input-modern mt-1"
+            min={minScheduleLocal}
+            value={scheduleLocal}
+            onChange={(e) => setScheduleLocal(e.target.value)}
+          />
+        </label>
+
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => submitBooking("instant")}
+            className="btn-primary"
             disabled={bookingLoading || !packageId || !menteeId}
-            className="flex h-12 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white transition hover:from-indigo-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => void submitBooking("instant")}
           >
-            <Calendar className="mr-2 h-5 w-5" />
-            {bookingLoading ? "Booking..." : "Book Session"}
+            <Video className="h-4 w-4" /> Instant book
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800"
+            disabled={bookingLoading || !packageId || !menteeId}
+            onClick={() => void submitBooking("scheduled")}
+          >
+            <Calendar className="h-4 w-4" /> Schedule
           </button>
         </div>
-      </div>
+      </section>
+
+      {bookingError ? <div className="alert-error text-sm">{bookingError}</div> : null}
+
+      {bookingResult ? (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+          <p className="font-semibold text-emerald-900">Booking created</p>
+          <p className="mt-1 text-sm text-emerald-800">
+            Status:{" "}
+            <span className={`rounded-full px-2 py-0.5 text-xs ${statusClass(bookingResult.status)}`}>
+              {bookingResult.status}
+            </span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {bookingResult.purchasedLearningPackageId ||
+            bookingResult.status === "confirmed" ? (
+              <Link
+                to={`/bookings/${bookingResult.bookingId}/session`}
+                className="btn-primary"
+              >
+                Open class page
+              </Link>
+            ) : (
+              <Link
+                to={`/bookings/${bookingResult.bookingId}/payment?amountPaise=${bookingResult.pricing.payableAmount}`}
+                className="btn-primary"
+              >
+                Continue to payment
+              </Link>
+            )}
+            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+              <MessageCircle className="h-3.5 w-3.5" /> Google Meet is set up
+              automatically when the mentor&apos;s calendar is connected
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      {!menteeId ? (
+        <p className="text-sm text-amber-800">
+          Sign in to purchase a package or book a session.{" "}
+          <Link to="/login" className="underline">
+            Sign in
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,10 +8,14 @@ import { LocationSuggestInput } from "@/components/LocationSuggestInput";
 import { VideoUploader } from "@/components/VideoUploader";
 import { MediaGalleryUploader } from "@/components/MediaGalleryUploader";
 import { ResumeUploader } from "@/components/ResumeUploader";
+import { MentorLearningPackagesPanel } from "@/components/learning/MentorLearningPackagesPanel";
+import { MentorPayoutPanel } from "@/components/learning/MentorPayoutPanel";
+import { MentorPackageRelationshipsPanel } from "@/components/learning/MentorPackageRelationshipsPanel";
 import { COUNTRY_CODES, iso2ForDialCode } from "@/constants/countryCodes";
 import { normalizeApiError } from "@/lib/apiError";
 import { isNonAcademicOnlyFromCategories, isNonAcademicOnlyTrack } from "@/lib/mentorCategories";
 import { NON_ACADEMIC_CATEGORIES } from "@/constants/nonAcademicCatalog";
+import { navigateBack } from "@/lib/navigateBack";
 import { parseResumeFile } from "@/lib/parseResume";
 import { getStoredAccessToken } from "@/lib/sessionUser";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
@@ -40,10 +44,15 @@ import {
   Sparkles,
   Video,
   Trophy,
+  Package,
+  Users,
 } from "lucide-react";
 
 type FlowStep =
   | "mentor-hub"
+  | "learning-packages"
+  | "package-relationships"
+  | "payouts"
   | "basic"
   | "expertise"
   | "education"
@@ -98,6 +107,8 @@ type MentorOnboardingStatus = {
   workItemCount?: number;
   nonAcademicTrack?: boolean;
   evidenceComplete?: boolean;
+  hasPanDocument?: boolean;
+  hasAadhaarDocument?: boolean;
 };
 
 const FLOW_STEPS_ACADEMIC: { id: FlowStep; label: string; stepNum: number }[] = [
@@ -293,6 +304,8 @@ function StepHeader({
   completeness?: number;
   nonAcademic?: boolean;
 }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const steps = nonAcademic ? FLOW_STEPS_NON_ACADEMIC : FLOW_STEPS_ACADEMIC;
   const totalSteps = steps.length;
   const stepNum = steps.find((s) => s.id === currentStep)?.stepNum
@@ -301,27 +314,31 @@ function StepHeader({
     completeness != null
       ? Math.min(completeness, 100)
       : Math.min(((stepNum - 1) / Math.max(totalSteps - 1, 1)) * 100, 100);
-  const hidePills = currentStep === "mentor-hub" || currentStep === "under-review";
+  const hidePills = currentStep === "mentor-hub"
+    || currentStep === "learning-packages"
+    || currentStep === "package-relationships"
+    || currentStep === "payouts"
+    || currentStep === "under-review";
 
   return (
     <div className="sticky top-0 z-30 bg-background border-b border-border">
       <div className="max-w-2xl mx-auto px-4 py-3">
         <div className="flex items-center gap-3 mb-3">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4 text-foreground" />
-            </button>
-          ) : (
-            <Link to="/profiles">
-              <div className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors">
-                <ArrowLeft className="w-4 h-4 text-foreground" />
-              </div>
-            </Link>
-          )}
+          <button
+            type="button"
+            onClick={() =>
+              onBack
+                ? onBack()
+                : navigateBack(navigate, {
+                    fallback: "/profiles",
+                    locationKey: location.key,
+                  })
+            }
+            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-muted transition-colors"
+            aria-label="Go back"
+          >
+            <ArrowLeft className="w-4 h-4 text-foreground" />
+          </button>
           <div className="flex items-center gap-2 flex-1">
             <Logo className="h-6 w-auto" />
           </div>
@@ -418,6 +435,12 @@ export function MentorOnboardingPage() {
   const [aiCurrentAnswer, setAiCurrentAnswer] = useState("");
   // Verification
   const [verif, setVerif] = useState({ pan: "", aadhaar: "" });
+  const [panDocName, setPanDocName] = useState<string | null>(null);
+  const [aadhaarDocName, setAadhaarDocName] = useState<string | null>(null);
+  const [docUploading, setDocUploading] = useState<"pan" | "aadhaar" | null>(null);
+  const [docUploadError, setDocUploadError] = useState<string | null>(null);
+  const panDocInputRef = useRef<HTMLInputElement>(null);
+  const aadhaarDocInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [recommendedRate, setRecommendedRate] = useState<number | null>(null);
@@ -438,6 +461,12 @@ export function MentorOnboardingPage() {
 
   const applyStatusToForm = useCallback((data: MentorOnboardingStatus) => {
     setStatus(data);
+    if (data.hasPanDocument) {
+      setPanDocName((prev) => prev ?? "Uploaded");
+    }
+    if (data.hasAadhaarDocument) {
+      setAadhaarDocName((prev) => prev ?? "Uploaded");
+    }
     const fullName = [data.firstName, data.lastName].filter(Boolean).join(" ").trim();
     setBasic((prev) => ({
       ...prev,
@@ -763,6 +792,109 @@ export function MentorOnboardingPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function uploadIdentityDocument(kind: "pan" | "aadhaar", file: File) {
+    if (!getStoredAccessToken()) {
+      setDocUploadError("Sign in to upload identity documents.");
+      return;
+    }
+    setDocUploading(kind);
+    setDocUploadError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      await httpClient.post(endpoints.mentorsMeIdentityDocument(kind), form);
+      if (kind === "pan") {
+        setPanDocName(file.name);
+        setStatus((prev) =>
+          prev ? { ...prev, hasPanDocument: true } : prev
+        );
+      } else {
+        setAadhaarDocName(file.name);
+        setStatus((prev) =>
+          prev ? { ...prev, hasAadhaarDocument: true } : prev
+        );
+      }
+    } catch (err) {
+      setDocUploadError(normalizeApiError(err));
+    } finally {
+      setDocUploading(null);
+    }
+  }
+
+  const identityDocsReady =
+    (!!status?.hasPanDocument || !!panDocName) &&
+    (!!status?.hasAadhaarDocument || !!aadhaarDocName);
+
+  function IdentityDocUploadTiles() {
+    return (
+      <div className="space-y-3">
+        <input
+          ref={panDocInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void uploadIdentityDocument("pan", file);
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={aadhaarDocInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void uploadIdentityDocument("aadhaar", file);
+            e.target.value = "";
+          }}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={docUploading !== null}
+            onClick={() => panDocInputRef.current?.click()}
+            className="border-2 border-dashed border-border rounded-xl p-4 text-center hover:border-primary/40 hover:bg-secondary/30 transition-all disabled:opacity-50"
+          >
+            <Upload className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
+            <p className="text-xs font-medium text-foreground">
+              {docUploading === "pan"
+                ? "Uploading…"
+                : panDocName || status?.hasPanDocument
+                  ? "PAN uploaded"
+                  : "Upload PAN"}
+            </p>
+            <p className="text-xs text-muted-foreground truncate px-1">
+              {panDocName || "JPG, PNG, PDF"}
+            </p>
+          </button>
+          <button
+            type="button"
+            disabled={docUploading !== null}
+            onClick={() => aadhaarDocInputRef.current?.click()}
+            className="border-2 border-dashed border-border rounded-xl p-4 text-center hover:border-primary/40 hover:bg-secondary/30 transition-all disabled:opacity-50"
+          >
+            <Upload className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
+            <p className="text-xs font-medium text-foreground">
+              {docUploading === "aadhaar"
+                ? "Uploading…"
+                : aadhaarDocName || status?.hasAadhaarDocument
+                  ? "Aadhaar uploaded"
+                  : "Upload Aadhaar"}
+            </p>
+            <p className="text-xs text-muted-foreground truncate px-1">
+              {aadhaarDocName || "JPG, PNG, PDF"}
+            </p>
+          </button>
+        </div>
+        {docUploadError && (
+          <p className="text-sm text-rose-700">{docUploadError}</p>
+        )}
+      </div>
+    );
   }
 
   async function saveAndContinueLater(step: number, extra: Record<string, unknown> = {}) {
@@ -1177,6 +1309,54 @@ export function MentorOnboardingPage() {
                 </button>
               ) : null}
 
+              {(status?.mentorId ||
+                (status?.onboardingStatus || "").toUpperCase() === "COMPLETED") ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => go("learning-packages")}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
+                  >
+                    <Package className="h-5 w-5 text-[#243B8F]" />
+                    <div className="flex-1">
+                      <p className="font-semibold text-foreground">Learning Packages</p>
+                      <p className="text-sm text-muted-foreground">
+                        Choose which package sizes learners can buy
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go("package-relationships")}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
+                  >
+                    <Users className="h-5 w-5 text-[#243B8F]" />
+                    <div className="flex-1">
+                      <p className="font-semibold text-foreground">Package learners</p>
+                      <p className="text-sm text-muted-foreground">
+                        See remaining classes for learners with packages
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => go("payouts")}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left transition hover:border-[#243B8F]/40"
+                  >
+                    <Trophy className="h-5 w-5 text-[#243B8F]" />
+                    <div className="flex-1">
+                      <p className="font-semibold text-foreground">Payouts</p>
+                      <p className="text-sm text-muted-foreground">
+                        Bank / UPI details for Cashfree settlements
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                </>
+              ) : null}
+
               {(status?.onboardingStatus || "").toUpperCase() !== "COMPLETED" ? (
                 <Button
                   onClick={() => go(resumeFlowFromStatus(status ?? {}, "continue"))}
@@ -1187,6 +1367,39 @@ export function MentorOnboardingPage() {
                 </Button>
               ) : null}
             </div>
+          </motion.div>
+        )}
+
+        {flow === "learning-packages" && (
+          <motion.div
+            key="learning-packages"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="py-8"
+          >
+            <MentorLearningPackagesPanel onBack={() => go("mentor-hub")} />
+          </motion.div>
+        )}
+
+        {flow === "package-relationships" && (
+          <motion.div
+            key="package-relationships"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="py-8"
+          >
+            <MentorPackageRelationshipsPanel onBack={() => go("mentor-hub")} />
+          </motion.div>
+        )}
+
+        {flow === "payouts" && (
+          <motion.div
+            key="payouts"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="py-8"
+          >
+            <MentorPayoutPanel onBack={() => go("mentor-hub")} />
           </motion.div>
         )}
 
@@ -1784,6 +1997,8 @@ export function MentorOnboardingPage() {
               </div>
             </div>
 
+            {IdentityDocUploadTiles()}
+
             <Button
               onClick={() => void finalizeNonAcademicVerification()}
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
@@ -1792,6 +2007,7 @@ export function MentorOnboardingPage() {
                 submittingVerification ||
                 !verif.pan ||
                 !verif.aadhaar ||
+                !identityDocsReady ||
                 (status?.onboardingStatus || "").toUpperCase() === "COMPLETED"
               }
             >
@@ -3032,18 +3248,7 @@ export function MentorOnboardingPage() {
             </div>
 
             {/* Upload area */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="border-2 border-dashed border-border rounded-xl p-4 text-center cursor-pointer hover:border-primary/40 hover:bg-secondary/30 transition-all">
-                <Upload className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-                <p className="text-xs font-medium text-foreground">Upload PAN</p>
-                <p className="text-xs text-muted-foreground">JPG, PDF</p>
-              </div>
-              <div className="border-2 border-dashed border-border rounded-xl p-4 text-center cursor-pointer hover:border-primary/40 hover:bg-secondary/30 transition-all">
-                <Upload className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-                <p className="text-xs font-medium text-foreground">Upload Aadhaar</p>
-                <p className="text-xs text-muted-foreground">JPG, PDF</p>
-              </div>
-            </div>
+            {IdentityDocUploadTiles()}
 
             <div className="bg-secondary/50 rounded-xl p-4 border border-border">
               <p className="text-xs text-muted-foreground leading-relaxed">
@@ -3052,9 +3257,26 @@ export function MentorOnboardingPage() {
             </div>
 
             <Button
-              onClick={() => go("final-evaluation")}
+              onClick={() =>
+                void (async () => {
+                  const ok = await persistOnboarding(
+                    {
+                      step: 7,
+                      panNumber: verif.pan || undefined,
+                      aadhaarNumber: verif.aadhaar || undefined,
+                    },
+                    "final-evaluation"
+                  );
+                  if (!ok) return;
+                })()
+              }
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
-              disabled={!verif.pan || !verif.aadhaar}
+              disabled={
+                saving ||
+                !verif.pan ||
+                !verif.aadhaar ||
+                !identityDocsReady
+              }
             >
               Submit for Verification
               <ArrowRight className="w-4 h-4 ml-2" />

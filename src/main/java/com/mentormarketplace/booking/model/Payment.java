@@ -1,9 +1,11 @@
 package com.mentormarketplace.booking.model;
 
+import com.mentormarketplace.learningpackage.model.PurchasedLearningPackage;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -24,9 +26,15 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "booking_id", nullable = false)
+    /** Session payment target. Null when this payment is for a learning package purchase. */
+    @ManyToOne(optional = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "booking_id", nullable = true)
     private Booking booking;
+
+    /** Package purchase target. Null for classic session payments. */
+    @ManyToOne(optional = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "learning_package_purchase_id", nullable = true)
+    private PurchasedLearningPackage learningPackagePurchase;
 
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal amount;
@@ -35,7 +43,7 @@ public class Payment {
     private String currency = "INR";
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(nullable = false, length = 24)
     private PaymentStatus status = PaymentStatus.INITIATED;
 
     @Column(name = "platform_fee_percent", nullable = false, precision = 5, scale = 2)
@@ -51,10 +59,36 @@ public class Payment {
     private String paymentReference;
 
     @Column(length = 32)
-    private String provider = "razorpay";
+    private String provider = "cashfree";
 
     @Column(name = "provider_transaction_id", length = 128)
     private String providerTransactionId;
+
+    /** Cashfree order_id (merchant order id) — typically equals paymentReference. */
+    @Column(name = "provider_order_id", length = 128)
+    private String providerOrderId;
+
+    /** Cashfree cf_order_id. */
+    @Column(name = "provider_cf_order_id", length = 64)
+    private String providerCfOrderId;
+
+    @Column(name = "payment_session_id", length = 512)
+    private String paymentSessionId;
+
+    @Column(name = "provider_payment_id", length = 128)
+    private String providerPaymentId;
+
+    @Column(name = "provider_payment_status", length = 64)
+    private String providerPaymentStatus;
+
+    @Column(name = "split_applied", nullable = false)
+    private boolean splitApplied = false;
+
+    @Column(name = "cashfree_vendor_id", length = 64)
+    private String cashfreeVendorId;
+
+    @Column(name = "failure_reason", length = 512)
+    private String failureReason;
 
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
@@ -77,6 +111,18 @@ public class Payment {
 
     public void setBooking(Booking booking) {
         this.booking = booking;
+    }
+
+    public PurchasedLearningPackage getLearningPackagePurchase() {
+        return learningPackagePurchase;
+    }
+
+    public void setLearningPackagePurchase(PurchasedLearningPackage learningPackagePurchase) {
+        this.learningPackagePurchase = learningPackagePurchase;
+    }
+
+    public boolean isPackagePurchasePayment() {
+        return learningPackagePurchase != null;
     }
 
     public BigDecimal getAmount() {
@@ -157,6 +203,70 @@ public class Payment {
 
     public void setProviderTransactionId(String providerTransactionId) {
         this.providerTransactionId = providerTransactionId;
+    }
+
+    public String getProviderOrderId() {
+        return providerOrderId;
+    }
+
+    public void setProviderOrderId(String providerOrderId) {
+        this.providerOrderId = providerOrderId;
+    }
+
+    public String getProviderCfOrderId() {
+        return providerCfOrderId;
+    }
+
+    public void setProviderCfOrderId(String providerCfOrderId) {
+        this.providerCfOrderId = providerCfOrderId;
+    }
+
+    public String getPaymentSessionId() {
+        return paymentSessionId;
+    }
+
+    public void setPaymentSessionId(String paymentSessionId) {
+        this.paymentSessionId = paymentSessionId;
+    }
+
+    public String getProviderPaymentId() {
+        return providerPaymentId;
+    }
+
+    public void setProviderPaymentId(String providerPaymentId) {
+        this.providerPaymentId = providerPaymentId;
+    }
+
+    public String getProviderPaymentStatus() {
+        return providerPaymentStatus;
+    }
+
+    public void setProviderPaymentStatus(String providerPaymentStatus) {
+        this.providerPaymentStatus = providerPaymentStatus;
+    }
+
+    public boolean isSplitApplied() {
+        return splitApplied;
+    }
+
+    public void setSplitApplied(boolean splitApplied) {
+        this.splitApplied = splitApplied;
+    }
+
+    public String getCashfreeVendorId() {
+        return cashfreeVendorId;
+    }
+
+    public void setCashfreeVendorId(String cashfreeVendorId) {
+        this.cashfreeVendorId = cashfreeVendorId;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
+    public void setFailureReason(String failureReason) {
+        this.failureReason = failureReason;
     }
 
     public Instant getConfirmedAt() {

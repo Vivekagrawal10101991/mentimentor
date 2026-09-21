@@ -6,6 +6,8 @@ import java.util.UUID;
 
 public record MentorSearchItem(
         UUID mentorId,
+        String fullName,
+        String headline,
         BigDecimal rating,
         BigDecimal hourlyRate,
         List<ExpertiseRequest> expertise,
@@ -15,4 +17,3 @@ public record MentorSearchItem(
         String approximateLocation
 ) {
 }
-

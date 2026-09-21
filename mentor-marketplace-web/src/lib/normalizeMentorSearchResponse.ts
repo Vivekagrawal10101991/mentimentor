@@ -90,10 +90,12 @@ function mapSearchItem(raw: Record<string, unknown>): MentorSearchItem {
     ? (packagesRaw as PricingPackage[])
     : mapPricingFromHourly(mentorId, hourlyRate);
 
-  const fullName =
-    typeof raw.fullName === "string" && raw.fullName.trim()
-      ? raw.fullName
-      : mentorDisplayName(mentorId);
+  const fullNameRaw =
+    (typeof raw.fullName === "string" && raw.fullName.trim()) ||
+    (typeof raw.name === "string" && raw.name.trim()) ||
+    (typeof raw.displayName === "string" && raw.displayName.trim()) ||
+    "";
+  const fullName = fullNameRaw || mentorDisplayName(mentorId);
 
   const location = mapLocation(raw.location);
   if (approx) {

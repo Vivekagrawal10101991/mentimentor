@@ -1,8 +1,9 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { getStoredAccessToken } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
@@ -13,6 +14,7 @@ import type {
 
 export function AccountDetailsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -90,7 +92,9 @@ export function AccountDetailsPage() {
       <div className="mx-auto max-w-md">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() =>
+            navigateBack(navigate, { fallback: "/profiles", locationKey: location.key })
+          }
           className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />

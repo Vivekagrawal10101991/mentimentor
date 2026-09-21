@@ -5,65 +5,69 @@ interface LogoProps {
 }
 
 /**
- * Official mentimentor wordmark:
- * navy "menti" with inverted-L underline + lime dotted "i",
- * and "mentor" inside a lime rounded pill.
+ * Official mentimentor wordmark (transparent — no white plate):
+ * navy pin + "ment", separate dotted "i", "mentor" in a lime pill.
  */
 export function Logo({ className = "h-8 w-auto", variant = "default" }: LogoProps) {
-  if (variant === "default") {
-    return (
-      <img
-        src="/mentimentor-logo.png"
-        alt="mentimentor"
-        className={className}
-        style={{ objectFit: "contain" }}
-      />
-    );
-  }
-
-  // Light mark for dark backgrounds (reconstructed to stay crisp when inverted).
-  const navy = "#FFFFFF";
+  const navy = variant === "white" ? "#FFFFFF" : "#101A5C";
   const lime = "#DFFF2F";
+  const mentorText = "#101A5C";
 
   return (
     <svg
-      viewBox="0 0 460 92"
+      viewBox="0 0 860 240"
       className={className}
       xmlns="http://www.w3.org/2000/svg"
       aria-label="mentimentor"
       role="img"
       fill="none"
+      style={{ objectFit: "contain" }}
     >
+      {/* pin + curve under "ment" */}
       <path
-        d="M 18 22 L 18 68 Q 18 76 26 76 L 148 76 Q 156 76 156 68 L 156 34"
+        d="M60,80 L60,165 Q60,180 80,180 Q195,171 308,179"
         stroke={navy}
-        strokeWidth="9"
+        strokeWidth="11"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="18" cy="18" r="11" fill={navy} />
+      <circle cx="60" cy="55" r="25" fill={navy} />
+
       <text
-        x="34"
-        y="62"
-        fontFamily="Manrope, system-ui, sans-serif"
-        fontWeight="800"
-        fontSize="42"
-        letterSpacing="-1.2"
+        x="110"
+        y="158"
+        fontFamily="'Baloo 2', Manrope, sans-serif"
+        fontWeight="700"
+        fontSize="92"
         fill={navy}
       >
         ment
       </text>
-      <circle cx="156" cy="18" r="10" fill={lime} stroke={navy} strokeWidth="2.5" />
-      <rect x="178" y="14" width="268" height="64" rx="18" fill={lime} />
+
+      {/* i stem + lime dot */}
+      <path
+        d="M344,120 L344,180"
+        stroke={navy}
+        strokeWidth="11"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="344"
+        cy="104"
+        r="12"
+        fill={lime}
+        stroke={navy}
+        strokeWidth="4"
+      />
+
+      <rect x="371" y="82" width="333" height="98" rx="18" fill={lime} />
       <text
-        x="312"
-        y="58"
-        textAnchor="middle"
-        fontFamily="Manrope, system-ui, sans-serif"
-        fontWeight="800"
-        fontSize="42"
-        letterSpacing="-1.2"
-        fill="#101A5C"
+        x="385"
+        y="158"
+        fontFamily="'Baloo 2', Manrope, sans-serif"
+        fontWeight="700"
+        fontSize="92"
+        fill={mentorText}
       >
         mentor
       </text>

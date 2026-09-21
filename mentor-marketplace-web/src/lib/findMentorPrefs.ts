@@ -138,5 +138,32 @@ export function clearFindMentorPrefs(): void {
   }
 }
 
+const REMATCH_KEY = "mm_find_mentor_rematch_request_id";
+
+/** Existing learning request we're browsing mentors for (do not create a new request). */
+export function setRematchRequestId(requestId: string | null): void {
+  try {
+    if (!requestId) {
+      sessionStorage.removeItem(REMATCH_KEY);
+      return;
+    }
+    sessionStorage.setItem(REMATCH_KEY, requestId);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getRematchRequestId(): string | null {
+  try {
+    return sessionStorage.getItem(REMATCH_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearRematchRequestId(): void {
+  setRematchRequestId(null);
+}
+
 /** After auth, always land on the mentor matches step of this flow. */
 export const FIND_MENTOR_MATCHES_PATH = "/find-mentor?step=matches";

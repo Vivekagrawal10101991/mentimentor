@@ -12,6 +12,16 @@ public interface MentorRepository extends JpaRepository<Mentor, UUID> {
     Optional<Mentor> findByUserId(UUID userId);
 
     @Query("""
+            select m
+            from Mentor m
+            left join fetch m.user
+            where upper(m.verificationStatus) = upper(:status)
+            """)
+    java.util.List<Mentor> findByVerificationStatusIgnoreCase(
+            @Param("status") String status
+    );
+
+    @Query("""
             select distinct m
             from Mentor m
             left join fetch m.expertise
@@ -32,6 +42,7 @@ public interface MentorRepository extends JpaRepository<Mentor, UUID> {
             select distinct m
             from Mentor m
             join fetch m.expertise e
+            left join fetch m.user
             where e.category = :category
               and e.subcategory = :subcategory
             """)
@@ -44,6 +55,7 @@ public interface MentorRepository extends JpaRepository<Mentor, UUID> {
             select distinct m
             from Mentor m
             join fetch m.expertise e
+            left join fetch m.user
             where lower(e.category) = lower(:category)
             """)
     java.util.List<Mentor> findByExpertiseCategory(@Param("category") String category);

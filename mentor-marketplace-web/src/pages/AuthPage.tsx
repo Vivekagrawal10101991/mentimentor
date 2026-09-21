@@ -1,7 +1,7 @@
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   BadgeCheck,
@@ -15,6 +15,7 @@ import { Logo } from "@/components/Logo";
 import { googleClientId } from "@/config/env";
 import { COUNTRY_CODES } from "@/constants/countryCodes";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { consumePostAuthReturn, setPostAuthReturn } from "@/lib/postAuthRedirect";
 import { safeInternalPath } from "@/lib/safeInternalPath";
 import {
@@ -99,6 +100,7 @@ export function AuthPage({
   roleGate,
 }: AuthPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const isAdminPortal = authMode === "admin";
   const [countryCode, setCountryCode] = useState("+91");
@@ -110,6 +112,10 @@ export function AuthPage({
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  function leaveAuth() {
+    navigateBack(navigate, { fallback: "/", locationKey: location.key });
+  }
 
   // Honor ?next=/path from auth-gated CTAs (also mirrored into sessionStorage).
   useEffect(() => {
@@ -480,12 +486,13 @@ export function AuthPage({
               )}
 
               <p className="text-center text-sm text-gray-500">
-                <Link
-                  to="/"
+                <button
+                  type="button"
+                  onClick={leaveAuth}
                   className="font-semibold text-[#243B8F] hover:text-[#101A5C]"
                 >
                   Back to mentimentor
-                </Link>
+                </button>
               </p>
             </motion.div>
           </div>

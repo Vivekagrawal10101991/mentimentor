@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
 import {
   BookOpen,
@@ -18,6 +18,7 @@ import {
   ONBOARDING_CATEGORIES,
 } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
+import { navigateBack } from "@/lib/navigateBack";
 import { getStoredUserId } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
@@ -50,6 +51,7 @@ const SKILL_LEVELS = [
 
 export function MenteeProfilePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [userId, setUserId] = useState<string | null>(() => getStoredUserId());
   const [categoryId, setCategoryId] = useState(
     ONBOARDING_CATEGORIES[0]?.id ?? ""
@@ -226,7 +228,9 @@ export function MenteeProfilePage() {
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={() =>
+              navigateBack(navigate, { fallback: "/", locationKey: location.key })
+            }
             className="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100"
           >
             Back

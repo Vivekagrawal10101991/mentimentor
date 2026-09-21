@@ -4,6 +4,8 @@ import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.config.MediaStorageProperties;
 import com.mentormarketplace.media.MediaStorage;
+import com.mentormarketplace.learningpackage.dto.PublicLearningPackageData;
+import com.mentormarketplace.learningpackage.service.LearningPackageService;
 import com.mentormarketplace.mentor.MentorTrack;
 import com.mentormarketplace.mentor.dto.MentorResumeResponse;
 import com.mentormarketplace.mentor.dto.MentorShowcaseResponse;
@@ -29,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -79,19 +82,22 @@ public class MentorEvidenceServiceImpl implements MentorEvidenceService {
     private final UserRepository userRepository;
     private final MediaStorage mediaStorage;
     private final MediaStorageProperties mediaProperties;
+    private final LearningPackageService learningPackageService;
 
     public MentorEvidenceServiceImpl(
             MentorRepository mentorRepository,
             MentorWorkItemRepository workItemRepository,
             UserRepository userRepository,
             MediaStorage mediaStorage,
-            MediaStorageProperties mediaProperties
+            MediaStorageProperties mediaProperties,
+            @Lazy LearningPackageService learningPackageService
     ) {
         this.mentorRepository = mentorRepository;
         this.workItemRepository = workItemRepository;
         this.userRepository = userRepository;
         this.mediaStorage = mediaStorage;
         this.mediaProperties = mediaProperties;
+        this.learningPackageService = learningPackageService;
     }
 
     @Override
@@ -335,8 +341,17 @@ public class MentorEvidenceServiceImpl implements MentorEvidenceService {
                 hasResume ? "/mentors/" + mentor.getId() + "/resume/content" : null,
                 mentor.getTeachingMode(),
                 mentor.getCity(),
-                mentor.getVerificationStatus()
+                mentor.getVerificationStatus(),
+                safePublicLearningPackages(mentor.getId())
         );
+    }
+
+    private List<PublicLearningPackageData> safePublicLearningPackages(UUID mentorId) {
+        try {
+            return learningPackageService.getPublicOfferings(mentorId).data();
+        } catch (Exception ex) {
+            return List.of();
+        }
     }
 
     @Override

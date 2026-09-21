@@ -35,7 +35,8 @@ public class SecurityConfig {
                         .requestMatchers("/admin/**").hasAnyRole("admin", "super_admin")
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/users/profile").permitAll()
-                        .requestMatchers("/booking/**", "/payment/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/webhooks/cashfree").permitAll()
+                        .requestMatchers("/booking/**").permitAll()
                         .requestMatchers("/mentors/profile", "/mentors/availability", "/mentors/available").permitAll()
                         .requestMatchers("/mentors/search").permitAll()
                         .requestMatchers(
@@ -45,7 +46,9 @@ public class SecurityConfig {
                                 "/mentors/me/**",
                                 "/bookings/**",
                                 "/payments/**",
-                                "/requests/**")
+                                "/payment/**",
+                                "/requests/**",
+                                "/learning-packages/**")
                         .authenticated()
                         .requestMatchers("/mentors/**").permitAll()
                         .anyRequest()

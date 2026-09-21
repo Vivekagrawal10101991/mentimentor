@@ -14,6 +14,8 @@ import { MenteeProfilePage } from "@/pages/MenteeProfilePage";
 import { MentorOnboardingPage } from "@/pages/MentorOnboardingPage";
 import { MentorShowcasePage } from "@/pages/MentorShowcasePage";
 import { PaymentPage } from "@/pages/PaymentPage";
+import { PackagePaymentPage } from "@/pages/PackagePaymentPage";
+import { PaymentCallbackPage } from "@/pages/PaymentCallbackPage";
 import { PostLoginHubPage } from "@/pages/PostLoginHubPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { SessionStartPage } from "@/pages/SessionStartPage";
@@ -23,6 +25,7 @@ import { FindMentorFlowPage } from "@/pages/FindMentorFlowPage";
 import { SessionConfirmationPage } from "@/pages/SessionConfirmationPage";
 import { SessionRequestPage } from "@/pages/SessionRequestPage";
 import { StudyPartnerPage } from "@/pages/StudyPartnerPage";
+import { OnlineClassSessionPage } from "@/pages/OnlineClassSessionPage";
 import { VideoSessionPage } from "@/pages/VideoSessionPage";
 
 function SessionStartLegacyRedirect() {
@@ -31,6 +34,22 @@ function SessionStartLegacyRedirect() {
     return <Navigate to="/" replace />;
   }
   return <Navigate to={`/bookings/${bookingId}/start-session`} replace />;
+}
+
+function SessionPageRedirect() {
+  const { bookingId } = useParams<{ bookingId: string }>();
+  if (!bookingId) {
+    return <Navigate to="/" replace />;
+  }
+  return <Navigate to={`/bookings/${bookingId}/session`} replace />;
+}
+
+function SessionsAliasRedirect() {
+  const { sessionId } = useParams<{ sessionId: string }>();
+  if (!sessionId) {
+    return <Navigate to="/" replace />;
+  }
+  return <Navigate to={`/bookings/${sessionId}/session`} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -67,6 +86,11 @@ export const router = createBrowserRouter([
       },
       { path: "bookings/:bookingId/payment", element: <PaymentPage /> },
       {
+        path: "learning-packages/:purchaseId/payment",
+        element: <PackagePaymentPage />,
+      },
+      { path: "payment/callback", element: <PaymentCallbackPage /> },
+      {
         path: "bookings/:bookingId/confirm",
         element: <SessionConfirmationPage />,
       },
@@ -75,8 +99,16 @@ export const router = createBrowserRouter([
         element: <SessionStartPage />,
       },
       {
+        path: "bookings/:bookingId/session",
+        element: <OnlineClassSessionPage />,
+      },
+      {
+        path: "sessions/:sessionId",
+        element: <SessionsAliasRedirect />,
+      },
+      {
         path: "bookings/:bookingId/video-session",
-        element: <VideoSessionPage />,
+        element: <SessionPageRedirect />,
       },
       {
         path: "bookings/:bookingId/mentors/:mentorId/start",

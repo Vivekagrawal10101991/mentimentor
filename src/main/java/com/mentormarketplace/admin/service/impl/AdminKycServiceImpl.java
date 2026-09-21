@@ -1,5 +1,6 @@
 package com.mentormarketplace.admin.service.impl;
 
+import com.mentormarketplace.admin.dto.MentorKycQueueItem;
 import com.mentormarketplace.admin.dto.ParentKycQueueItem;
 import com.mentormarketplace.admin.dto.PendingKycResponse;
 import com.mentormarketplace.admin.dto.UserSelfKycQueueItem;
@@ -7,12 +8,18 @@ import com.mentormarketplace.admin.service.AdminKycService;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.common.model.KycStatus;
+import com.mentormarketplace.mentor.model.Mentor;
+import com.mentormarketplace.mentor.model.MentorIdentityDocumentKind;
+import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.mentor.service.MentorIdentityDocumentService;
 import com.mentormarketplace.parent.model.ParentDetails;
 import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +28,19 @@ public class AdminKycServiceImpl implements AdminKycService {
 
     private final ParentDetailsRepository parentDetailsRepository;
     private final UserRepository userRepository;
+    private final MentorRepository mentorRepository;
+    private final MentorIdentityDocumentService mentorIdentityDocumentService;
 
     public AdminKycServiceImpl(
             ParentDetailsRepository parentDetailsRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            MentorRepository mentorRepository,
+            MentorIdentityDocumentService mentorIdentityDocumentService
     ) {
         this.parentDetailsRepository = parentDetailsRepository;
         this.userRepository = userRepository;
+        this.mentorRepository = mentorRepository;
+        this.mentorIdentityDocumentService = mentorIdentityDocumentService;
     }
 
     @Override
@@ -43,7 +56,16 @@ public class AdminKycServiceImpl implements AdminKycService {
                 .stream()
                 .map(this::toSelfItem)
                 .toList();
-        return new PendingKycResponse(parents, adults);
+        List<MentorKycQueueItem> mentors = mentorRepository
+                .findByVerificationStatusIgnoreCase("UNDER_REVIEW")
+                .stream()
+                .sorted(java.util.Comparator.comparing(
+                        Mentor::getUpdatedAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())
+                ))
+                .map(this::toMentorItem)
+                .toList();
+        return new PendingKycResponse(parents, adults, mentors);
     }
 
     @Override
@@ -90,9 +112,41 @@ public class AdminKycServiceImpl implements AdminKycService {
         userRepository.save(u);
     }
 
+    @Override
+    @Transactional
+    public void approveMentorVerification(UUID mentorId) {
+        Mentor mentor = mentorRepository.findById(mentorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Mentor not found"));
+        requireMentorUnderReview(mentor);
+        mentor.setVerificationStatus("VERIFIED");
+        mentorRepository.save(mentor);
+    }
+
+    @Override
+    @Transactional
+    public void rejectMentorVerification(UUID mentorId, String reason) {
+        Mentor mentor = mentorRepository.findById(mentorId)
+                .orElseThrow(() -> new ResourceNotFoundException("Mentor not found"));
+        requireMentorUnderReview(mentor);
+        mentor.setVerificationStatus("REJECTED");
+        mentorRepository.save(mentor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseEntity<Resource> streamMentorDocument(UUID mentorId, MentorIdentityDocumentKind kind) {
+        return mentorIdentityDocumentService.streamForAdmin(mentorId, kind);
+    }
+
     private static void requireSubmitted(KycStatus status) {
         if (status != KycStatus.SUBMITTED) {
             throw new BadRequestException("Submission is not awaiting review");
+        }
+    }
+
+    private static void requireMentorUnderReview(Mentor mentor) {
+        if (!"UNDER_REVIEW".equalsIgnoreCase(mentor.getVerificationStatus())) {
+            throw new BadRequestException("Mentor verification is not awaiting review");
         }
     }
 
@@ -122,6 +176,47 @@ public class AdminKycServiceImpl implements AdminKycService {
                 maskAadhar(u.getSelfAadharReference()),
                 u.getSelfKycStatus().name()
         );
+    }
+
+    private MentorKycQueueItem toMentorItem(Mentor mentor) {
+        User u = mentor.getUser();
+        boolean hasPan = mentor.getPanDocumentStorageKey() != null
+                && !mentor.getPanDocumentStorageKey().isBlank();
+        boolean hasAadhaar = mentor.getAadhaarDocumentStorageKey() != null
+                && !mentor.getAadhaarDocumentStorageKey().isBlank();
+        String phonePrefix = u == null ? null : u.getCountryCode();
+        boolean hasRealPhone = phonePrefix != null
+                && !phonePrefix.isBlank()
+                && !"+999".equals(phonePrefix.trim());
+        return new MentorKycQueueItem(
+                mentor.getId(),
+                u == null ? null : u.getId(),
+                u == null ? null : u.getFirstName(),
+                u == null ? null : u.getLastName(),
+                u == null ? null : u.getEmail(),
+                hasRealPhone ? phonePrefix : null,
+                hasRealPhone && u != null ? u.getPhoneNumber() : null,
+                hasRealPhone,
+                blankToNull(mentor.getPanNumber()),
+                blankToNull(mentor.getAadhaarNumber()),
+                mentor.getPanLast4(),
+                mentor.getAadhaarLast4(),
+                hasPan,
+                hasAadhaar,
+                mentor.getPanDocumentContentType(),
+                mentor.getAadhaarDocumentContentType(),
+                hasPan ? "/admin/kyc/mentors/" + mentor.getId() + "/documents/pan" : null,
+                hasAadhaar ? "/admin/kyc/mentors/" + mentor.getId() + "/documents/aadhaar" : null,
+                mentor.getVerificationStatus(),
+                mentor.getOnboardingStatus()
+        );
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     private static String maskAadhar(String raw) {

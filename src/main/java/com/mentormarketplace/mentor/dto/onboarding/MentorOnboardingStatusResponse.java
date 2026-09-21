@@ -39,6 +39,8 @@ public record MentorOnboardingStatusResponse(
         boolean hasResume,
         int workItemCount,
         boolean nonAcademicTrack,
-        boolean evidenceComplete
+        boolean evidenceComplete,
+        boolean hasPanDocument,
+        boolean hasAadhaarDocument
 ) {
 }

@@ -160,19 +160,22 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
 
         if (request.panNumber() != null && !request.panNumber().isBlank()) {
             String pan = request.panNumber().replaceAll("\\s+", "").toUpperCase();
-            if (pan.length() < 4) {
-                throw new BadRequestException("PAN number looks incomplete");
+            if (!pan.matches("^[A-Z]{5}[0-9]{4}[A-Z]$")) {
+                throw new BadRequestException("Enter a valid 10-character PAN (e.g. ABCDE1234F)");
             }
+            mentor.setPanNumber(pan);
             mentor.setPanLast4(pan.substring(pan.length() - 4));
         }
         if (request.aadhaarNumber() != null && !request.aadhaarNumber().isBlank()) {
             String aadhaar = request.aadhaarNumber().replaceAll("\\s+", "");
-            if (aadhaar.length() < 4) {
-                throw new BadRequestException("Aadhaar number looks incomplete");
+            if (!aadhaar.matches("^[0-9]{12}$")) {
+                throw new BadRequestException("Enter a valid 12-digit Aadhaar number");
             }
+            mentor.setAadhaarNumber(aadhaar);
             mentor.setAadhaarLast4(aadhaar.substring(aadhaar.length() - 4));
         }
-        if (mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null) {
+        if (mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null
+                && hasIdentityDocuments(mentor)) {
             mentor.setVerificationStatus("UNDER_REVIEW");
         }
 
@@ -206,6 +209,9 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         }
         if (mentor.getPanLast4() == null || mentor.getAadhaarLast4() == null) {
             throw new BadRequestException("Complete identity verification before finishing");
+        }
+        if (!hasIdentityDocuments(mentor)) {
+            throw new BadRequestException("Upload PAN and Aadhaar documents before finishing");
         }
 
         boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
@@ -459,6 +465,8 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 false,
                 0,
                 false,
+                false,
+                false,
                 false
         );
     }
@@ -476,6 +484,10 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 && !mentor.getIntroVideoStorageKey().isBlank();
         boolean hasResume = mentor.getResumeStorageKey() != null
                 && !mentor.getResumeStorageKey().isBlank();
+        boolean hasPanDoc = mentor.getPanDocumentStorageKey() != null
+                && !mentor.getPanDocumentStorageKey().isBlank();
+        boolean hasAadhaarDoc = mentor.getAadhaarDocumentStorageKey() != null
+                && !mentor.getAadhaarDocumentStorageKey().isBlank();
         int workCount = mentor.getId() == null ? 0 : (int) workItemRepository.countByMentorId(mentor.getId());
         boolean evidenceComplete = hasIntro && workCount > 0;
 
@@ -537,12 +549,22 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 breakdown,
                 !nonAcademic && mentor.getKnowledgeRating() != null,
                 !nonAcademic && mentor.getPedagogyRating() != null,
-                mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null,
+                mentor.getPanLast4() != null && mentor.getAadhaarLast4() != null
+                        && hasPanDoc && hasAadhaarDoc,
                 hasIntro,
                 hasResume,
                 workCount,
                 nonAcademic,
-                evidenceComplete
+                evidenceComplete,
+                hasPanDoc,
+                hasAadhaarDoc
         );
+    }
+
+    private static boolean hasIdentityDocuments(Mentor mentor) {
+        return mentor.getPanDocumentStorageKey() != null
+                && !mentor.getPanDocumentStorageKey().isBlank()
+                && mentor.getAadhaarDocumentStorageKey() != null
+                && !mentor.getAadhaarDocumentStorageKey().isBlank();
     }
 }

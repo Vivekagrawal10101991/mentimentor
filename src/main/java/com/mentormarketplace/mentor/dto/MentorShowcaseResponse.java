@@ -1,5 +1,6 @@
 package com.mentormarketplace.mentor.dto;
 
+import com.mentormarketplace.learningpackage.dto.PublicLearningPackageData;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ public record MentorShowcaseResponse(
         String resumePath,
         String teachingMode,
         String city,
-        String verificationStatus
+        String verificationStatus,
+        List<PublicLearningPackageData> learningPackages
 ) {
 }

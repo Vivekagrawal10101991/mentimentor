@@ -116,8 +116,11 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         userProfileRepository.deleteByUser_Id(userId);
 
         if (mentor != null) {
+            deletePackageDataForMentor(mentor.getId());
             deleteMentorEvidenceAndProfile(mentor);
         }
+
+        deletePackageDataForMentee(userId);
 
         userRepository.delete(user);
         log.info("Deleted account for user {}", userId);
@@ -137,6 +140,8 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
 
         safeDeleteMedia(mentor.getIntroVideoStorageKey());
         safeDeleteMedia(mentor.getResumeStorageKey());
+        safeDeleteMedia(mentor.getPanDocumentStorageKey());
+        safeDeleteMedia(mentor.getAadhaarDocumentStorageKey());
 
         mentorAvailabilitySnapshotRepository.deleteByMentorId(mentorId);
         try {
@@ -146,6 +151,57 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         }
 
         mentorRepository.delete(mentor);
+    }
+
+    private void deletePackageDataForMentor(UUID mentorId) {
+        if (tableExists("payments") && tableExists("purchased_learning_packages")) {
+            @SuppressWarnings("unchecked")
+            List<UUID> paymentIds = entityManager.createQuery(
+                            "SELECT p.id FROM Payment p WHERE p.learningPackagePurchase.mentor.id = :mentorId")
+                    .setParameter("mentorId", mentorId)
+                    .getResultList();
+            deletePaymentsByIds(paymentIds);
+        }
+        if (tableExists("purchased_learning_packages")) {
+            entityManager.createQuery(
+                            "DELETE FROM PurchasedLearningPackage p WHERE p.mentor.id = :mentorId")
+                    .setParameter("mentorId", mentorId)
+                    .executeUpdate();
+        }
+        if (tableExists("mentor_package_offerings")) {
+            entityManager.createQuery(
+                            "DELETE FROM MentorPackageOffering o WHERE o.mentor.id = :mentorId")
+                    .setParameter("mentorId", mentorId)
+                    .executeUpdate();
+        }
+    }
+
+    private void deletePackageDataForMentee(UUID userId) {
+        if (tableExists("payments") && tableExists("purchased_learning_packages")) {
+            @SuppressWarnings("unchecked")
+            List<UUID> paymentIds = entityManager.createQuery(
+                            "SELECT p.id FROM Payment p WHERE p.learningPackagePurchase.mentee.id = :userId")
+                    .setParameter("userId", userId)
+                    .getResultList();
+            deletePaymentsByIds(paymentIds);
+        }
+        if (tableExists("purchased_learning_packages")) {
+            entityManager.createQuery(
+                            "DELETE FROM PurchasedLearningPackage p WHERE p.mentee.id = :userId")
+                    .setParameter("userId", userId)
+                    .executeUpdate();
+        }
+    }
+
+    private void deletePaymentsByIds(List<UUID> paymentIds) {
+        if (paymentIds == null || paymentIds.isEmpty()) {
+            return;
+        }
+        refundRepository.deleteByPayment_IdIn(paymentIds);
+        paymentTransactionRepository.deleteByPayment_IdIn(paymentIds);
+        entityManager.createQuery("DELETE FROM Payment p WHERE p.id IN :ids")
+                .setParameter("ids", paymentIds)
+                .executeUpdate();
     }
 
     private void safeDeleteMedia(String storageKey) {
