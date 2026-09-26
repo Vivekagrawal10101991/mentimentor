@@ -18,6 +18,8 @@ public record MentorOnboardingStatusResponse(
         BigDecimal mentimentorRating,
         String firstName,
         String lastName,
+        String countryCode,
+        String phoneNumber,
         String gender,
         String city,
         String teachingMode,

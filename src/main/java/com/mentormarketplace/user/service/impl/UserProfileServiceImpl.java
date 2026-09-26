@@ -21,6 +21,7 @@ import com.mentormarketplace.user.repository.MenteeInterestRepository;
 import com.mentormarketplace.user.repository.UserProfileRepository;
 import com.mentormarketplace.user.repository.UserRepository;
 import com.mentormarketplace.user.service.UserProfileService;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -87,6 +88,8 @@ public class UserProfileServiceImpl implements UserProfileService {
                 && request.timezone() == null
                 && request.preferredLearningMode() == null
                 && request.preferredSchedule() == null
+                && request.countryCode() == null
+                && request.phoneNumber() == null
                 && request.languages() == null
                 && request.location() == null) {
             throw new BadRequestException("At least one field is required");
@@ -98,6 +101,12 @@ public class UserProfileServiceImpl implements UserProfileService {
         }
         if (request.lastName() != null) {
             user.setLastName(request.lastName());
+        }
+        if (request.phoneNumber() != null || request.countryCode() != null) {
+            if (request.phoneNumber() == null || request.countryCode() == null) {
+                throw new BadRequestException("countryCode and phoneNumber are required together");
+            }
+            UserPhoneNumbers.apply(user, request.countryCode(), request.phoneNumber(), userRepository);
         }
         if (request.age() != null) {
             if (request.age() < 0 || request.age() > 120) {

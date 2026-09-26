@@ -26,6 +26,7 @@ import com.mentormarketplace.booking.repository.SessionReportRepository;
 import com.mentormarketplace.config.PaymentProperties;
 import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.user.repository.UserRepository;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -135,6 +136,10 @@ public class AdminSearchAuditSettingsService {
                         m.getUser() != null ? m.getUser().getFirstName() : null,
                         m.getUser() != null ? m.getUser().getLastName() : null,
                         m.getUser() != null ? m.getUser().getEmail() : null,
+                        m.getUser() != null && UserPhoneNumbers.isRealPhone(m.getUser().getCountryCode())
+                                ? m.getUser().getPhoneNumber() : null,
+                        m.getUser() != null && UserPhoneNumbers.isRealPhone(m.getUser().getCountryCode())
+                                ? m.getUser().getCountryCode() : null,
                         m.getVerificationStatus(),
                         m.getUser() != null && m.getUser().getAccountStatus() != null
                                 ? m.getUser().getAccountStatus().name() : null,
@@ -153,7 +158,8 @@ public class AdminSearchAuditSettingsService {
                         u.getFirstName(),
                         u.getLastName(),
                         u.getEmail(),
-                        u.getPhoneNumber(),
+                        UserPhoneNumbers.isRealPhone(u.getCountryCode()) ? u.getPhoneNumber() : null,
+                        UserPhoneNumbers.isRealPhone(u.getCountryCode()) ? u.getCountryCode() : null,
                         u.getAccountStatus() != null ? u.getAccountStatus().name() : null,
                         u.getCreatedAt()
                 ))

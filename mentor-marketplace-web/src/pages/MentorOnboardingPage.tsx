@@ -110,6 +110,8 @@ type MentorOnboardingStatus = {
   mentimentorRating?: number | null;
   firstName?: string | null;
   lastName?: string | null;
+  countryCode?: string | null;
+  phoneNumber?: string | null;
   gender?: string | null;
   city?: string | null;
   teachingMode?: string | null;
@@ -568,6 +570,14 @@ export function MentorOnboardingPage() {
     setBasic((prev) => ({
       ...prev,
       name: fullName || prev.name,
+      countryCode:
+        data.countryCode && data.countryCode !== "+999"
+          ? data.countryCode
+          : prev.countryCode,
+      mobile:
+        data.countryCode && data.countryCode !== "+999" && data.phoneNumber
+          ? data.phoneNumber.replace(/\D/g, "")
+          : prev.mobile,
       gender: data.gender || prev.gender,
       city: data.city || prev.city,
       mode:
@@ -855,6 +865,10 @@ export function MentorOnboardingPage() {
       teachingMode: teachingModeApi,
       languages: ["en"],
     };
+    if (basic.mobile && /^[0-9]{6,15}$/.test(basic.mobile)) {
+      payload.countryCode = basic.countryCode;
+      payload.phoneNumber = basic.mobile;
+    }
     if (!nonAcademicPath) {
       payload.highestQualification = edu.qualification || undefined;
       payload.college = edu.college || undefined;
@@ -1702,7 +1716,13 @@ export function MentorOnboardingPage() {
                 )
               }
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
-              disabled={saving || !basic.name || !basic.mobile || !basic.email || !basic.mode}
+              disabled={
+                saving ||
+                !basic.name ||
+                !/^[0-9]{6,15}$/.test(basic.mobile) ||
+                !basic.email ||
+                !basic.mode
+              }
             >
               {saving ? "Saving…" : "Continue"}
               <ArrowRight className="w-4 h-4 ml-2" />

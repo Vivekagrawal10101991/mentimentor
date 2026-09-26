@@ -147,6 +147,8 @@ export function AdminMentorDetailPage() {
                 label: "Onboarding",
                 value: <AdminStatusBadge status={data.onboardingStatus} />,
               },
+              { label: "City", value: data.city || "—" },
+              { label: "Gender", value: data.gender || "—" },
               {
                 label: "Hourly rate",
                 value: formatAdminMoney(data.hourlyRate) ?? "—",
@@ -164,10 +166,46 @@ export function AdminMentorDetailPage() {
           {data.bio && (
             <p className="mt-3 text-sm text-zinc-700 whitespace-pre-wrap">{data.bio}</p>
           )}
-          {data.categories && data.categories.length > 0 && (
-            <p className="mt-2 text-sm text-zinc-600">
+        </AdminDetailSection>
+
+        <AdminDetailSection title="Teaching preferences">
+          <AdminDetailGrid
+            items={[
+              {
+                label: "Teaching mode",
+                value: data.teachingMode || "—",
+              },
+              {
+                label: "Modalities",
+                value:
+                  data.modalities && data.modalities.length > 0
+                    ? data.modalities.join(", ")
+                    : "—",
+              },
+              {
+                label: "Teaching experience",
+                value:
+                  data.teachingExperienceYears != null
+                    ? `${data.teachingExperienceYears} year${data.teachingExperienceYears === 1 ? "" : "s"}`
+                    : "—",
+              },
+            ]}
+          />
+          {data.expertise && data.expertise.length > 0 ? (
+            <ul className="mt-3 space-y-1.5 text-sm text-zinc-700">
+              {data.expertise.map((item, i) => (
+                <li key={`${item.category}-${item.subcategory}-${i}`}>
+                  {[item.category, item.subcategory].filter(Boolean).join(" · ") ||
+                    "—"}
+                </li>
+              ))}
+            </ul>
+          ) : data.categories && data.categories.length > 0 ? (
+            <p className="mt-3 text-sm text-zinc-600">
               Categories: {data.categories.join(", ")}
             </p>
+          ) : (
+            <p className="mt-3 text-sm text-zinc-500">No teaching subjects on file.</p>
           )}
         </AdminDetailSection>
 

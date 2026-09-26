@@ -32,6 +32,7 @@ import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.user.model.AccountStatus;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -180,6 +181,11 @@ public class AdminMentorOpsService {
                         : List.of(),
                 mentor.getTotalSessions(),
                 mentor.getOnboardingStatus(),
+                mentor.getTeachingMode(),
+                mentor.getModalities() != null ? List.copyOf(mentor.getModalities()) : List.of(),
+                mentor.getTeachingExperienceYears(),
+                mentor.getCity(),
+                mentor.getGender(),
                 marketplace,
                 financials,
                 calendar,
@@ -295,6 +301,10 @@ public class AdminMentorOpsService {
                 user != null ? user.getFirstName() : null,
                 user != null ? user.getLastName() : null,
                 user != null ? user.getEmail() : null,
+                user != null && UserPhoneNumbers.isRealPhone(user.getCountryCode())
+                        ? user.getPhoneNumber() : null,
+                user != null && UserPhoneNumbers.isRealPhone(user.getCountryCode())
+                        ? user.getCountryCode() : null,
                 mentor.getVerificationStatus(),
                 user != null && user.getAccountStatus() != null ? user.getAccountStatus().name() : null,
                 mentor.getTestStatus() != null ? mentor.getTestStatus().name() : null,

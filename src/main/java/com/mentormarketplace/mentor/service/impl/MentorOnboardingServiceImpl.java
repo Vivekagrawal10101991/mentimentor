@@ -15,6 +15,7 @@ import com.mentormarketplace.mentor.repository.MentorWorkItemRepository;
 import com.mentormarketplace.mentor.service.MentorOnboardingService;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -48,7 +49,8 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
     public MentorOnboardingStatusResponse getStatus(UUID userId) {
         Mentor mentor = mentorRepository.findByUserIdWithExpertise(userId).orElse(null);
         if (mentor == null) {
-            return emptyStatus();
+            User user = userRepository.findById(userId).orElse(null);
+            return emptyStatus(user);
         }
         return toStatus(mentor);
     }
@@ -76,6 +78,15 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         }
         if (request.lastName() != null && !request.lastName().isBlank()) {
             user.setLastName(request.lastName().trim());
+        }
+        if (request.phoneNumber() != null || request.countryCode() != null) {
+            if (request.phoneNumber() == null || request.countryCode() == null) {
+                throw new BadRequestException("countryCode and phoneNumber are required together");
+            }
+            UserPhoneNumbers.apply(user, request.countryCode(), request.phoneNumber(), userRepository);
+        } else if (request.step() != null && request.step() == 1
+                && !UserPhoneNumbers.isRealPhone(user.getCountryCode())) {
+            throw new BadRequestException("Mobile number is required");
         }
 
         if (request.gender() != null) {
@@ -459,7 +470,13 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         return value.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static MentorOnboardingStatusResponse emptyStatus() {
+    private static MentorOnboardingStatusResponse emptyStatus(User user) {
+        String phoneCc = user == null ? null : user.getCountryCode();
+        String phoneNational = user == null ? null : user.getPhoneNumber();
+        if (!UserPhoneNumbers.isRealPhone(phoneCc)) {
+            phoneCc = null;
+            phoneNational = null;
+        }
         return new MentorOnboardingStatusResponse(
                 null,
                 0,
@@ -472,10 +489,12 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 null,
                 null,
                 null,
+                user == null ? null : user.getFirstName(),
+                user == null ? null : user.getLastName(),
+                phoneCc,
+                phoneNational,
                 null,
-                null,
-                null,
-                null,
+                user == null ? null : user.getLocationCity(),
                 null,
                 null,
                 null,
@@ -547,6 +566,12 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 );
 
         User user = mentor.getUser();
+        String phoneCc = user == null ? null : user.getCountryCode();
+        String phoneNational = user == null ? null : user.getPhoneNumber();
+        if (!UserPhoneNumbers.isRealPhone(phoneCc)) {
+            phoneCc = null;
+            phoneNational = null;
+        }
         return new MentorOnboardingStatusResponse(
                 mentor.getId(),
                 mentor.getOnboardingStep(),
@@ -563,6 +588,8 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
                 rating,
                 user == null ? null : user.getFirstName(),
                 user == null ? null : user.getLastName(),
+                phoneCc,
+                phoneNational,
                 mentor.getGender(),
                 mentor.getCity(),
                 mentor.getTeachingMode(),

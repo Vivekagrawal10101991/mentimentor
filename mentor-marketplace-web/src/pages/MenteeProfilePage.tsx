@@ -17,6 +17,7 @@ import {
   LANGUAGE_OPTIONS,
   ONBOARDING_CATEGORIES,
 } from "@/constants/onboardingCategories";
+import { COUNTRY_CODES } from "@/constants/countryCodes";
 import { normalizeApiError } from "@/lib/apiError";
 import { navigateBack } from "@/lib/navigateBack";
 import { getStoredUserId } from "@/lib/sessionUser";
@@ -68,6 +69,8 @@ export function MenteeProfilePage() {
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [age, setAge] = useState("");
   const [preferredLearningMode, setPreferredLearningMode] =
     useState<PreferredLearningMode>("online");
@@ -110,6 +113,14 @@ export function MenteeProfilePage() {
         if (p.lastName?.trim()) {
           setLastName(p.lastName.trim());
         }
+        if (
+          p.countryCode &&
+          p.countryCode !== "+999" &&
+          p.phoneNumber?.trim()
+        ) {
+          setCountryCode(p.countryCode);
+          setPhoneNumber(p.phoneNumber.replace(/\D/g, ""));
+        }
         if (p.age != null) {
           setAge(String(p.age));
         }
@@ -136,6 +147,13 @@ export function MenteeProfilePage() {
 
     setErrorMessage(null);
     setLoading(true);
+
+    const digits = phoneNumber.replace(/\D/g, "");
+    if (!/^[0-9]{6,15}$/.test(digits)) {
+      setErrorMessage("Enter a valid mobile number (6–15 digits).");
+      setLoading(false);
+      return;
+    }
 
     const payload: UpsertInterestsRequest = {
       interests: [
@@ -176,6 +194,8 @@ export function MenteeProfilePage() {
         ...(firstName.trim() ? { firstName: firstName.trim() } : {}),
         ...(lastName.trim() ? { lastName: lastName.trim() } : {}),
         ...(parsedAge !== undefined ? { age: parsedAge } : {}),
+        countryCode,
+        phoneNumber: digits,
         preferredLearningMode,
         ...(preferredSchedule.trim()
           ? { preferredSchedule: preferredSchedule.trim() }
@@ -219,8 +239,10 @@ export function MenteeProfilePage() {
   }
 
   const isMinor = age.trim() !== "" && Number(age) < 18;
+  const phoneValid = /^[0-9]{6,15}$/.test(phoneNumber.replace(/\D/g, ""));
   const canSubmit =
-    Boolean(categoryId && subcategoryId && language && skillLevel) && !loading;
+    Boolean(categoryId && subcategoryId && language && skillLevel && phoneValid) &&
+    !loading;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-indigo-50">
@@ -404,6 +426,37 @@ export function MenteeProfilePage() {
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
               />
+            </div>
+            <div className="mt-3">
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                Mobile number *
+              </label>
+              <div className="flex gap-2">
+                <select
+                  className="select-modern w-[7.5rem] shrink-0"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  aria-label="Country code"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.flag} {c.code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  className="input-modern min-w-0 flex-1"
+                  placeholder="98765 43210"
+                  value={phoneNumber}
+                  maxLength={15}
+                  required
+                  onChange={(e) =>
+                    setPhoneNumber(e.target.value.replace(/\D/g, ""))
+                  }
+                />
+              </div>
             </div>
             <input
               type="text"

@@ -103,6 +103,10 @@ export interface UpdateUserProfileRequest {
   aadharReference?: string;
   preferredLearningMode?: PreferredLearningMode;
   preferredSchedule?: string;
+  /** E.164 prefix (e.g. +91). Required with phoneNumber when setting phone. */
+  countryCode?: string;
+  /** National digits only (6–15). Required with countryCode when setting phone. */
+  phoneNumber?: string;
 }
 
 export interface AddParentDetailsRequest {

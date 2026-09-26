@@ -145,12 +145,25 @@ function normalizePage<T>(
   return emptyPage(fallbackPage, fallbackSize);
 }
 
+function formatPhone(
+  countryCode?: unknown,
+  phoneNumber?: unknown
+): string | null {
+  const cc = typeof countryCode === "string" ? countryCode.trim() : "";
+  const phone = typeof phoneNumber === "string" ? phoneNumber.trim() : "";
+  if (!phone || cc === "+999") return phone || null;
+  return cc ? `${cc} ${phone}` : phone;
+}
+
 function mapMentorItem(item: AdminMentorListItem): AdminMentorListItem {
   const row = item as Record<string, unknown>;
   return {
     ...item,
     name: displayName(row),
     status: (item.status ?? item.accountStatus ?? null) as string | null,
+    phone:
+      (item.phone as string | null) ??
+      formatPhone(row.phoneCountryCode, row.phoneNumber),
     sessionsCompleted:
       num(row.totalSessions) ?? num(row.sessionsCompleted) ?? null,
   };
@@ -162,7 +175,9 @@ function mapMenteeItem(item: AdminMenteeListItem): AdminMenteeListItem {
     ...item,
     name: displayName(row),
     status: (item.status ?? item.accountStatus ?? null) as string | null,
-    phone: (item.phone ?? row.phoneNumber ?? null) as string | null,
+    phone:
+      (item.phone as string | null) ??
+      formatPhone(row.phoneCountryCode, row.phoneNumber),
   };
 }
 
@@ -451,7 +466,20 @@ export async function fetchAdminMentor(id: string) {
         ...data,
         name: displayName({ ...user, ...row }),
         email: (data.email ?? user.email ?? null) as string | null,
+        phone:
+          (data.phone as string | null) ??
+          formatPhone(
+            user.phoneCountryCode ?? row.phoneCountryCode,
+            user.phoneNumber ?? row.phoneNumber
+          ),
         status: (data.status ?? user.accountStatus ?? null) as string | null,
+        teachingMode: (row.teachingMode as string | null) ?? null,
+        modalities: (row.modalities as string[] | null) ?? null,
+        teachingExperienceYears:
+          num(row.teachingExperienceYears) ?? null,
+        city: (row.city as string | null) ?? null,
+        gender: (row.gender as string | null) ?? null,
+        expertise: (row.expertise as AdminMentorDetail["expertise"]) ?? null,
         suspended:
           String(user.accountStatus ?? data.status ?? "").toUpperCase() ===
           "SUSPENDED",
@@ -527,7 +555,17 @@ export async function fetchAdminMentee(id: string) {
       id: String(res.data.id ?? user.id ?? id),
       name: displayName(user),
       email: (user.email as string) ?? res.data.email ?? null,
+      phone:
+        (res.data.phone as string | null) ??
+        formatPhone(user.phoneCountryCode, user.phoneNumber),
       status: (user.accountStatus as string) ?? res.data.status ?? null,
+      age: num(row.age) ?? res.data.age ?? null,
+      preferredLearningMode:
+        (row.preferredLearningMode as string | null) ?? null,
+      preferredSchedule: (row.preferredSchedule as string | null) ?? null,
+      interests: (row.interests as AdminMenteeDetail["interests"]) ?? null,
+      guardianName: (row.guardianName as string | null) ?? null,
+      guardianPhone: (row.guardianPhone as string | null) ?? null,
       suspended: String(user.accountStatus ?? "").toUpperCase() === "SUSPENDED",
     },
   };

@@ -90,7 +90,9 @@ public final class AdminOpsDtos {
             String firstName,
             String lastName,
             String email,
-            String accountStatus
+            String accountStatus,
+            String phoneCountryCode,
+            String phoneNumber
     ) {
     }
 
@@ -100,6 +102,8 @@ public final class AdminOpsDtos {
             String firstName,
             String lastName,
             String email,
+            String phoneNumber,
+            String phoneCountryCode,
             String verificationStatus,
             String accountStatus,
             String testStatus,
@@ -130,6 +134,11 @@ public final class AdminOpsDtos {
             List<ExpertiseDto> expertise,
             int totalSessions,
             String onboardingStatus,
+            String teachingMode,
+            List<String> modalities,
+            Integer teachingExperienceYears,
+            String city,
+            String gender,
             MarketplaceStatsDto marketplace,
             FinancialSummaryDto financials,
             CalendarConnectionSummaryDto calendar,
@@ -172,13 +181,27 @@ public final class AdminOpsDtos {
             String lastName,
             String email,
             String phoneNumber,
+            String phoneCountryCode,
             String accountStatus,
             Instant createdAt
     ) {
     }
 
+    public record InterestSummaryDto(
+            String categoryId,
+            String subcategoryId,
+            String language
+    ) {
+    }
+
     public record MenteeDetailDto(
             PersonSummaryDto user,
+            Integer age,
+            String preferredLearningMode,
+            String preferredSchedule,
+            List<InterestSummaryDto> interests,
+            String guardianName,
+            String guardianPhone,
             long totalBookings,
             long completedBookings,
             BigDecimal totalPaid,

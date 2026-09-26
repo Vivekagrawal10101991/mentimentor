@@ -128,9 +128,43 @@ export function AdminMenteeDetailPage() {
               { label: "KYC", value: <AdminStatusBadge status={data.kycStatus} /> },
               { label: "Age", value: data.age != null ? String(data.age) : "—" },
               { label: "Guardian", value: data.guardianName || "—" },
+              {
+                label: "Guardian phone",
+                value: data.guardianPhone || "—",
+              },
               { label: "Created", value: formatAdminDate(data.createdAt) },
             ]}
           />
+        </AdminDetailSection>
+        <AdminDetailSection title="Learning preferences">
+          <AdminDetailGrid
+            items={[
+              {
+                label: "Preferred mode",
+                value: data.preferredLearningMode || "—",
+              },
+              {
+                label: "Preferred schedule",
+                value: data.preferredSchedule || "—",
+              },
+            ]}
+          />
+          {data.interests && data.interests.length > 0 ? (
+            <ul className="mt-3 space-y-1.5 text-sm text-zinc-700">
+              {data.interests.map((interest, i) => (
+                <li key={`${interest.categoryId}-${interest.subcategoryId}-${i}`}>
+                  {[interest.categoryId, interest.subcategoryId]
+                    .filter(Boolean)
+                    .join(" · ") || "—"}
+                  {interest.language ? (
+                    <span className="text-zinc-500"> ({interest.language})</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-zinc-500">No learning interests on file.</p>
+          )}
         </AdminDetailSection>
         <AdminDetailSection title="Timeline">
           <AdminTimeline events={data.timeline} />

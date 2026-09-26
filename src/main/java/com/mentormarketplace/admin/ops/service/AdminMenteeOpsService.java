@@ -4,6 +4,7 @@ import static com.mentormarketplace.admin.ops.support.AdminOpsMapping.TERMINAL_P
 import static com.mentormarketplace.admin.ops.support.AdminOpsMapping.page;
 import static com.mentormarketplace.admin.ops.support.AdminOpsMapping.person;
 
+import com.mentormarketplace.admin.ops.dto.AdminOpsDtos.InterestSummaryDto;
 import com.mentormarketplace.admin.ops.dto.AdminOpsDtos.MenteeDetailDto;
 import com.mentormarketplace.admin.ops.dto.AdminOpsDtos.MenteeListItemDto;
 import com.mentormarketplace.admin.ops.dto.AdminOpsDtos.PageResponse;
@@ -15,11 +16,18 @@ import com.mentormarketplace.booking.repository.BookingRepository;
 import com.mentormarketplace.booking.repository.PaymentRepository;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
+import com.mentormarketplace.parent.model.ParentDetails;
+import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.user.model.AccountRole;
 import com.mentormarketplace.user.model.AccountStatus;
 import com.mentormarketplace.user.model.User;
+import com.mentormarketplace.user.model.UserProfile;
+import com.mentormarketplace.user.repository.MenteeInterestRepository;
+import com.mentormarketplace.user.repository.UserProfileRepository;
 import com.mentormarketplace.user.repository.UserRepository;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -34,17 +42,26 @@ public class AdminMenteeOpsService {
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
     private final AdminAuditService adminAuditService;
+    private final UserProfileRepository userProfileRepository;
+    private final MenteeInterestRepository menteeInterestRepository;
+    private final ParentDetailsRepository parentDetailsRepository;
 
     public AdminMenteeOpsService(
             UserRepository userRepository,
             BookingRepository bookingRepository,
             PaymentRepository paymentRepository,
-            AdminAuditService adminAuditService
+            AdminAuditService adminAuditService,
+            UserProfileRepository userProfileRepository,
+            MenteeInterestRepository menteeInterestRepository,
+            ParentDetailsRepository parentDetailsRepository
     ) {
         this.userRepository = userRepository;
         this.bookingRepository = bookingRepository;
         this.paymentRepository = paymentRepository;
         this.adminAuditService = adminAuditService;
+        this.userProfileRepository = userProfileRepository;
+        this.menteeInterestRepository = menteeInterestRepository;
+        this.parentDetailsRepository = parentDetailsRepository;
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +77,8 @@ public class AdminMenteeOpsService {
                 u.getFirstName(),
                 u.getLastName(),
                 u.getEmail(),
-                u.getPhoneNumber(),
+                UserPhoneNumbers.isRealPhone(u.getCountryCode()) ? u.getPhoneNumber() : null,
+                UserPhoneNumbers.isRealPhone(u.getCountryCode()) ? u.getCountryCode() : null,
                 u.getAccountStatus() != null ? u.getAccountStatus().name() : null,
                 u.getCreatedAt()
         )));
@@ -74,8 +92,27 @@ public class AdminMenteeOpsService {
             throw new ResourceNotFoundException("Mentee not found");
         }
         BigDecimal totalPaid = paymentRepository.sumPaidByMentee(menteeId, TERMINAL_PAID);
+        UserProfile profile = userProfileRepository.findByUserId(menteeId).orElse(null);
+        List<InterestSummaryDto> interests = menteeInterestRepository
+                .findByUser_IdOrderByCreatedAtAsc(menteeId)
+                .stream()
+                .map(row -> new InterestSummaryDto(
+                        row.getCategoryId(),
+                        row.getSubcategoryId(),
+                        row.getLanguage()
+                ))
+                .toList();
+        ParentDetails parent = parentDetailsRepository
+                .findTopByUserIdOrderByCreatedAtDesc(menteeId)
+                .orElse(null);
         return new MenteeDetailDto(
                 person(user),
+                user.getAge(),
+                profile != null ? profile.getPreferredLearningMode() : null,
+                profile != null ? profile.getPreferredSchedule() : null,
+                interests,
+                parent != null ? parent.getParentName() : null,
+                parent != null ? parent.getParentPhone() : null,
                 bookingRepository.countByMentee_Id(menteeId),
                 bookingRepository.countByMentee_IdAndStatus(menteeId, BookingStatus.completed),
                 totalPaid != null ? totalPaid : BigDecimal.ZERO,

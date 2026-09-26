@@ -65,6 +65,11 @@ export function AdminMenteesPage() {
     },
     { key: "email", header: "Email", render: (r) => r.email || "—" },
     {
+      key: "phone",
+      header: "Phone",
+      render: (r) => r.phone || "—",
+    },
+    {
       key: "status",
       header: "Status",
       render: (r) => <AdminStatusBadge status={r.status} />,
@@ -93,6 +98,7 @@ export function AdminMenteesPage() {
         { key: "id", label: "id" },
         { key: "name", label: "name" },
         { key: "email", label: "email" },
+        { key: "phone", label: "phone" },
         { key: "status", label: "status" },
         { key: "kycStatus", label: "kyc" },
         { key: "createdAt", label: "createdAt" },

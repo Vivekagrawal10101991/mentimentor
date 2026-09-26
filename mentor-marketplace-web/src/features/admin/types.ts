@@ -75,6 +75,12 @@ export interface AdminMentorDetail extends AdminMentorListItem {
   suspended?: boolean | null;
   timeline?: AdminTimelineEvent[] | null;
   notes?: string | null;
+  teachingMode?: string | null;
+  modalities?: string[] | null;
+  teachingExperienceYears?: number | null;
+  city?: string | null;
+  gender?: string | null;
+  expertise?: { category?: string | null; subcategory?: string | null }[] | null;
 }
 
 export interface AdminMenteeListItem {
@@ -89,10 +95,20 @@ export interface AdminMenteeListItem {
   [key: string]: unknown;
 }
 
+export interface AdminMenteeInterest {
+  categoryId?: string | null;
+  subcategoryId?: string | null;
+  language?: string | null;
+}
+
 export interface AdminMenteeDetail extends AdminMenteeListItem {
   suspended?: boolean | null;
   timeline?: AdminTimelineEvent[] | null;
   guardianName?: string | null;
+  guardianPhone?: string | null;
+  preferredLearningMode?: string | null;
+  preferredSchedule?: string | null;
+  interests?: AdminMenteeInterest[] | null;
 }
 
 export interface AdminBookingListItem {

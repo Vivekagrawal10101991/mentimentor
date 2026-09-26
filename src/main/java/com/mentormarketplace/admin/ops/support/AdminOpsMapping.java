@@ -7,6 +7,7 @@ import com.mentormarketplace.booking.model.Payment;
 import com.mentormarketplace.booking.model.PaymentStatus;
 import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.user.model.User;
+import com.mentormarketplace.user.support.UserPhoneNumbers;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -42,7 +43,9 @@ public final class AdminOpsMapping {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getEmail(),
-                user.getAccountStatus() != null ? user.getAccountStatus().name() : null
+                user.getAccountStatus() != null ? user.getAccountStatus().name() : null,
+                UserPhoneNumbers.isRealPhone(user.getCountryCode()) ? user.getCountryCode() : null,
+                UserPhoneNumbers.isRealPhone(user.getCountryCode()) ? user.getPhoneNumber() : null
         );
     }
 

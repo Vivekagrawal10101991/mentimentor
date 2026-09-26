@@ -14,6 +14,12 @@ public record UpdateUserProfileRequest(
         String timezone,
         String preferredLearningMode,
         String preferredSchedule,
+        /** E.164 prefix (e.g. +91). Required together with {@link #phoneNumber} when updating phone. */
+        @Pattern(regexp = "^\\+[1-9][0-9]{0,3}$", message = "countryCode must be in +<1-3 digits> format")
+        String countryCode,
+        /** National digits only (6–15). Required together with {@link #countryCode} when updating phone. */
+        @Pattern(regexp = "^[0-9]{6,15}$", message = "phoneNumber must be 6-15 digits")
+        String phoneNumber,
         @Size(min = 1) List<@Size(min = 2, max = 32) String> languages,
         LocationInput location
 ) {
