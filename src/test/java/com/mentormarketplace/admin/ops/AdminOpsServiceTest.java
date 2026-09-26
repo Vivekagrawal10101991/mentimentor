@@ -39,12 +39,15 @@ import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.mentor.assessment.repository.AssessmentAttemptRepository;
 import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.payment.model.RefundStatus;
 import com.mentormarketplace.payment.repository.RefundRepository;
 import com.mentormarketplace.request.repository.LearningRequestRepository;
 import com.mentormarketplace.user.model.AccountRole;
 import com.mentormarketplace.user.model.AccountStatus;
 import com.mentormarketplace.user.model.User;
+import com.mentormarketplace.user.repository.MenteeInterestRepository;
+import com.mentormarketplace.user.repository.UserProfileRepository;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -74,6 +77,9 @@ class AdminOpsServiceTest {
     @Mock MentorGoogleCalendarConnectionRepository calendarConnectionRepository;
     @Mock AssessmentAttemptRepository assessmentAttemptRepository;
     @Mock AdminAuditService adminAuditService;
+    @Mock UserProfileRepository userProfileRepository;
+    @Mock MenteeInterestRepository menteeInterestRepository;
+    @Mock ParentDetailsRepository parentDetailsRepository;
 
     Clock clock = Clock.fixed(Instant.parse("2026-09-26T12:00:00Z"), ZoneOffset.UTC);
     AdminDateRangeResolver dateRangeResolver;
@@ -111,7 +117,10 @@ class AdminOpsServiceTest {
                 userRepository,
                 bookingRepository,
                 paymentRepository,
-                adminAuditService
+                adminAuditService,
+                userProfileRepository,
+                menteeInterestRepository,
+                parentDetailsRepository
         );
         reportOpsService = new AdminReportOpsService(sessionReportRepository, adminAuditService);
         financeOpsService = new AdminFinanceOpsService(dateRangeResolver, paymentRepository, refundRepository);
