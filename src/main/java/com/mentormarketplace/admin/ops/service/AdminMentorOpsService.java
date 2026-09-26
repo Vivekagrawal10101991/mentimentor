@@ -133,11 +133,10 @@ public class AdminMentorOpsService {
                         + bookingRepository.countByMentor_IdAndStatus(mentorId, BookingStatus.mentee_no_show)
         );
 
-        Object[] fin = paymentRepository.aggregateForMentor(mentorId, TERMINAL_PAID);
         FinancialSummaryDto financials = new FinancialSummaryDto(
-                toBd(fin, 0),
-                toBd(fin, 1),
-                toBd(fin, 2)
+                zeroIfNull(paymentRepository.sumAmountForMentor(mentorId, TERMINAL_PAID)),
+                zeroIfNull(paymentRepository.sumPlatformFeeForMentor(mentorId, TERMINAL_PAID)),
+                zeroIfNull(paymentRepository.sumMentorAmountForMentor(mentorId, TERMINAL_PAID))
         );
 
         CalendarConnectionSummaryDto calendar = calendarConnectionRepository.findByMentor_Id(mentorId)
@@ -174,9 +173,11 @@ public class AdminMentorOpsService {
                 mentor.getRecommendedHourlyRate(),
                 mentor.getWalletBalance(),
                 mentor.getLanguages() != null ? List.copyOf(mentor.getLanguages()) : List.of(),
-                mentor.getExpertise().stream()
-                        .map(e -> new ExpertiseDto(e.getCategory(), e.getSubcategory()))
-                        .toList(),
+                mentor.getExpertise() != null
+                        ? mentor.getExpertise().stream()
+                                .map(e -> new ExpertiseDto(e.getCategory(), e.getSubcategory()))
+                                .toList()
+                        : List.of(),
                 mentor.getTotalSessions(),
                 mentor.getOnboardingStatus(),
                 marketplace,
@@ -331,13 +332,7 @@ public class AdminMentorOpsService {
         };
     }
 
-    private static BigDecimal toBd(Object[] row, int index) {
-        if (row == null || row.length <= index || row[index] == null) {
-            return BigDecimal.ZERO;
-        }
-        if (row[index] instanceof BigDecimal bd) {
-            return bd;
-        }
-        return new BigDecimal(row[index].toString());
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value != null ? value : BigDecimal.ZERO;
     }
 }

@@ -69,11 +69,17 @@ export function AdminMentorDetailPage() {
   if (unavailable || !data) {
     return (
       <AdminEmptyState
-        title={unavailable ? "Mentor detail not available" : "Mentor not found"}
+        title={
+          unavailable
+            ? "Mentor detail not available"
+            : error === "Mentor not found"
+              ? "Mentor not found"
+              : "Could not load mentor"
+        }
         description={
           unavailable
             ? "GET /admin/mentors/{id} is not live yet."
-            : error || "This mentor could not be loaded."
+            : error || "This mentor could not be loaded. Open Mentors and pick a row from the current list."
         }
         action={
           <Link to="/admin/mentors" className="text-sm font-medium text-zinc-800 underline">

@@ -113,14 +113,34 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpec
     List<Payment> searchQuick(@Param("q") String q, Pageable pageable);
 
     @Query("""
-            select coalesce(sum(p.amount), 0),
-                   coalesce(sum(p.platformFeeAmount), 0),
-                   coalesce(sum(p.mentorAmount), 0)
+            select coalesce(sum(p.amount), 0)
             from Payment p
             where p.booking.mentor.id = :mentorId
               and p.status in :statuses
             """)
-    Object[] aggregateForMentor(
+    BigDecimal sumAmountForMentor(
+            @Param("mentorId") UUID mentorId,
+            @Param("statuses") Collection<PaymentStatus> statuses
+    );
+
+    @Query("""
+            select coalesce(sum(p.platformFeeAmount), 0)
+            from Payment p
+            where p.booking.mentor.id = :mentorId
+              and p.status in :statuses
+            """)
+    BigDecimal sumPlatformFeeForMentor(
+            @Param("mentorId") UUID mentorId,
+            @Param("statuses") Collection<PaymentStatus> statuses
+    );
+
+    @Query("""
+            select coalesce(sum(p.mentorAmount), 0)
+            from Payment p
+            where p.booking.mentor.id = :mentorId
+              and p.status in :statuses
+            """)
+    BigDecimal sumMentorAmountForMentor(
             @Param("mentorId") UUID mentorId,
             @Param("statuses") Collection<PaymentStatus> statuses
     );

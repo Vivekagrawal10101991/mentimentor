@@ -440,20 +440,48 @@ export async function fetchAdminMentors(params?: AdminPageParams) {
 }
 
 export async function fetchAdminMentor(id: string) {
-  const res = await getOptional<AdminMentorDetail>(endpoints.adminMentorById(id));
-  if (!res.data) return res;
-  const row = res.data as Record<string, unknown>;
-  const user = (row.user ?? {}) as Record<string, unknown>;
-  return {
-    ...res,
-    data: {
-      ...res.data,
-      name: displayName({ ...user, ...row }),
-      email: (res.data.email ?? user.email ?? null) as string | null,
-      status: (res.data.status ?? user.accountStatus ?? null) as string | null,
-      suspended: String(user.accountStatus ?? res.data.status ?? "").toUpperCase() === "SUSPENDED",
-    },
-  };
+  try {
+    const { data } = await httpClient.get<AdminMentorDetail>(
+      endpoints.adminMentorById(id)
+    );
+    const row = data as Record<string, unknown>;
+    const user = (row.user ?? {}) as Record<string, unknown>;
+    return {
+      data: {
+        ...data,
+        name: displayName({ ...user, ...row }),
+        email: (data.email ?? user.email ?? null) as string | null,
+        status: (data.status ?? user.accountStatus ?? null) as string | null,
+        suspended:
+          String(user.accountStatus ?? data.status ?? "").toUpperCase() ===
+          "SUSPENDED",
+      },
+      unavailable: false,
+      error: null as string | null,
+      notFound: false,
+    };
+  } catch (e) {
+    if (axios.isAxiosError(e) && e.response?.status === 404) {
+      return { data: null, unavailable: false, error: "Mentor not found", notFound: true };
+    }
+    if (isUnavailableError(e)) {
+      return { data: null, unavailable: true, error: null, notFound: false };
+    }
+    const message =
+      axios.isAxiosError(e) && e.response?.data && typeof e.response.data === "object"
+        ? String(
+            (e.response.data as { message?: unknown }).message ??
+              (e.response.data as { error?: { message?: unknown } }).error?.message ??
+              ""
+          )
+        : "";
+    return {
+      data: null,
+      unavailable: false,
+      error: message || "Request failed",
+      notFound: false,
+    };
+  }
 }
 
 export async function suspendAdminMentor(id: string, reason?: string) {
