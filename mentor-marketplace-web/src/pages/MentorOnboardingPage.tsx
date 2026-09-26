@@ -21,6 +21,16 @@ import { getStoredAccessToken } from "@/lib/sessionUser";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { endpoints, httpClient } from "@/services/api";
 import {
+  AssessmentActiveShell,
+  AssessmentEndedScreen,
+  AssessmentPreflight,
+  AttentionWarningDialog,
+  LeaveAssessmentDialog,
+  fetchAssessmentSummary,
+  useControlledAssessmentSession,
+  type AssessmentAttempt,
+} from "@/features/assessment";
+import {
   ArrowLeft,
   ArrowRight,
   Upload,
@@ -61,12 +71,16 @@ type FlowStep =
   | "almost-there"
   | "under-review"
   | "knowledge-intro"
+  | "knowledge-preflight"
   | "knowledge-quiz"
   | "knowledge-result"
+  | "knowledge-ended"
   | "rating-evolution"
   | "pedagogy-intro"
+  | "pedagogy-preflight"
   | "pedagogy-quiz"
   | "pedagogy-result"
+  | "pedagogy-ended"
   | "ai-interview-intro"
   | "ai-interview"
   | "ai-interview-result"
@@ -74,6 +88,16 @@ type FlowStep =
   | "final-evaluation"
   | "recommended-rate";
 
+function parseAnswerArray(json: string | null | undefined, length: number): (number | null)[] | null {
+  if (!json) return null;
+  try {
+    const parsed = JSON.parse(json) as unknown;
+    if (!Array.isArray(parsed) || parsed.length !== length) return null;
+    return parsed.map((v) => (typeof v === "number" ? v : null));
+  } catch {
+    return null;
+  }
+}
 type MentorOnboardingStatus = {
   mentorId?: string | null;
   onboardingStep?: number;
@@ -459,6 +483,79 @@ export function MentorOnboardingPage() {
     window.scrollTo(0, 0);
   };
 
+  const restoreKnowledgeAnswers = useCallback((attempt: AssessmentAttempt) => {
+    const restored = parseAnswerArray(attempt.answersJson, knowledgeQuestions.length);
+    if (restored) {
+      setKAnswers(restored);
+      const firstUnanswered = restored.findIndex((a) => a === null);
+      setKqIdx(firstUnanswered >= 0 ? firstUnanswered : 0);
+    } else {
+      setKqIdx(0);
+      setKAnswers(Array(knowledgeQuestions.length).fill(null));
+      setKMarked(Array(knowledgeQuestions.length).fill(false));
+    }
+  }, []);
+
+  const restorePedagogyAnswers = useCallback((attempt: AssessmentAttempt) => {
+    const restored = parseAnswerArray(attempt.answersJson, pedagogyQuestions.length);
+    if (restored) {
+      setPAnswers(restored);
+      const firstUnanswered = restored.findIndex((a) => a === null);
+      setPqIdx(firstUnanswered >= 0 ? firstUnanswered : 0);
+    } else {
+      setPqIdx(0);
+      setPAnswers(Array(pedagogyQuestions.length).fill(null));
+    }
+  }, []);
+
+  const knowledgeSession = useControlledAssessmentSession({
+    type: "KNOWLEDGE",
+    enabled:
+      flow === "knowledge-preflight" ||
+      flow === "knowledge-quiz" ||
+      flow === "knowledge-ended",
+    quizActive: flow === "knowledge-quiz",
+    onEnterQuiz: (attempt) => {
+      restoreKnowledgeAnswers(attempt);
+      go("knowledge-quiz");
+    },
+    onEnded: (updated) => {
+      if (updated.status === "VOIDED") {
+        go("knowledge-preflight");
+        return;
+      }
+      go("knowledge-ended");
+    },
+    onSubmitted: () => {
+      go("knowledge-result");
+    },
+  });
+
+  const pedagogySession = useControlledAssessmentSession({
+    type: "PEDAGOGY",
+    enabled:
+      flow === "pedagogy-preflight" ||
+      flow === "pedagogy-quiz" ||
+      flow === "pedagogy-ended",
+    quizActive: flow === "pedagogy-quiz",
+    onEnterQuiz: (attempt) => {
+      restorePedagogyAnswers(attempt);
+      go("pedagogy-quiz");
+    },
+    onEnded: (updated) => {
+      if (updated.status === "VOIDED") {
+        go("pedagogy-preflight");
+        return;
+      }
+      go("pedagogy-ended");
+    },
+    onSubmitted: () => {
+      go("pedagogy-result");
+    },
+  });
+
+  const assessmentQuizActive = flow === "knowledge-quiz" || flow === "pedagogy-quiz";
+
   const applyStatusToForm = useCallback((data: MentorOnboardingStatus) => {
     setStatus(data);
     if (data.hasPanDocument) {
@@ -622,7 +719,28 @@ export function MentorOnboardingPage() {
         if (cancelled) return;
         applyStatusToForm(data);
         const intent = searchParams.get("edit");
-        go(resumeFlowFromStatus(data, intent));
+        let nextFlow = resumeFlowFromStatus(data, intent);
+        const knowledgeDone =
+          !!data.knowledgeAssessmentComplete || data.knowledgeRating != null;
+        const pedagogyDone =
+          !!data.pedagogyAssessmentComplete || data.pedagogyRating != null;
+        const nonAcademic =
+          !!data.nonAcademicTrack ||
+          isNonAcademicOnlyFromCategories(data.expertiseCategories);
+        if (!nonAcademic) {
+          try {
+            if (!knowledgeDone) {
+              const k = await fetchAssessmentSummary("KNOWLEDGE");
+              if (k.activeAttempt) nextFlow = "knowledge-preflight";
+            } else if (!pedagogyDone) {
+              const p = await fetchAssessmentSummary("PEDAGOGY");
+              if (p.activeAttempt) nextFlow = "pedagogy-preflight";
+            }
+          } catch {
+            // Assessment recovery is best-effort; continue with normal resume.
+          }
+        }
+        go(nextFlow);
         if (intent === "subjects") setEditIntent("subjects");
         if (intent === "resume") {
           setEditIntent("resume");
@@ -1081,6 +1199,7 @@ export function MentorOnboardingPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      {!assessmentQuizActive && (
       <StepHeader
         currentStep={flow}
         completeness={status?.profileCompletenessPercent}
@@ -1100,12 +1219,14 @@ export function MentorOnboardingPage() {
                   "profile-preview":
                     editIntent === "intro-video" ? "mentor-hub" : "education",
                   "knowledge-intro": "profile-preview",
-                  "knowledge-quiz": "knowledge-intro",
-                  "knowledge-result": "knowledge-quiz",
+                  "knowledge-preflight": "knowledge-intro",
+                  "knowledge-ended": "knowledge-preflight",
+                  "knowledge-result": "knowledge-ended",
                   "rating-evolution": "knowledge-result",
                   "pedagogy-intro": "rating-evolution",
-                  "pedagogy-quiz": "pedagogy-intro",
-                  "pedagogy-result": "pedagogy-quiz",
+                  "pedagogy-preflight": "pedagogy-intro",
+                  "pedagogy-ended": "pedagogy-preflight",
+                  "pedagogy-result": "pedagogy-ended",
                   "ai-interview-intro": "pedagogy-result",
                   "ai-interview": "ai-interview-intro",
                   "ai-interview-result": "ai-interview",
@@ -1118,10 +1239,11 @@ export function MentorOnboardingPage() {
               }
         }
       />
+      )}
 
-      <div className="max-w-2xl mx-auto px-4 pb-24">
+      <div className={assessmentQuizActive ? "" : "max-w-2xl mx-auto px-4 pb-24"}>
         {saveError ? (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 max-w-2xl mx-auto">
             {saveError}
           </div>
         ) : null}
@@ -2470,10 +2592,10 @@ export function MentorOnboardingPage() {
             </div>
 
             <Button
-              onClick={() => { setKqIdx(0); setKAnswers(Array(knowledgeQuestions.length).fill(null)); go("knowledge-quiz"); }}
+              onClick={() => go("knowledge-preflight")}
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
             >
-              Take quiz now
+              Start test
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
             <button
@@ -2495,8 +2617,43 @@ export function MentorOnboardingPage() {
           </motion.div>
         )}
 
+        {flow === "knowledge-preflight" && (
+          <AssessmentPreflight
+            summary={knowledgeSession.summary}
+            summaryLoading={knowledgeSession.summaryLoading}
+            camera={knowledgeSession.camera}
+            onStart={() => knowledgeSession.start()}
+            onDefer={() => void deferAssessment("knowledge")}
+            starting={knowledgeSession.starting}
+            startError={knowledgeSession.startError}
+          />
+        )}
+
+        {flow === "knowledge-ended" && (
+          <AssessmentEndedScreen
+            attempt={knowledgeSession.attempt}
+            kind={
+              knowledgeSession.attempt?.status === "EXPIRED" ||
+              knowledgeSession.attempt?.terminationReason === "TIME_EXPIRED"
+                ? "expired"
+                : "terminated"
+            }
+            assessmentName="Knowledge Assessment"
+            onBack={() => go("knowledge-preflight")}
+          />
+        )}
+
         {/* ──────── KNOWLEDGE QUIZ ──────── */}
-        {flow === "knowledge-quiz" && (
+        {flow === "knowledge-quiz" && knowledgeSession.attempt && (
+          <AssessmentActiveShell
+            attempt={knowledgeSession.attempt}
+            assessmentName="Knowledge Assessment"
+            cameraStream={knowledgeSession.camera.stream}
+            cameraOn={knowledgeSession.camera.ready}
+            warning={knowledgeSession.env.warning}
+            onDismissWarning={knowledgeSession.env.dismissWarning}
+            onLeaveRequest={knowledgeSession.requestLeave}
+          >
           <motion.div
             key={`kq-${kqIdx}`}
             initial={{ opacity: 0, x: 20 }}
@@ -2509,10 +2666,6 @@ export function MentorOnboardingPage() {
                 <span className="text-sm font-medium text-muted-foreground">
                   Question {kqIdx + 1} of {knowledgeQuestions.length}
                 </span>
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">~3 min remaining</span>
-                </div>
               </div>
               <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                 <div
@@ -2557,6 +2710,7 @@ export function MentorOnboardingPage() {
                     const next = [...kAnswers];
                     next[kqIdx] = oi;
                     setKAnswers(next);
+                    void knowledgeSession.persistAnswers(JSON.stringify(next));
                   }}
                   className={`w-full text-left px-5 py-4 rounded-xl border-2 text-sm transition-all ${
                     kAnswers[kqIdx] === oi
@@ -2594,10 +2748,19 @@ export function MentorOnboardingPage() {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => go("knowledge-result")}
+                  onClick={() => {
+                    void knowledgeSession
+                      .submit({
+                        score: kScorePercent,
+                        rating: Number(kRating.toFixed(2)),
+                        answersJson: JSON.stringify(kAnswers),
+                      })
+                      .catch((err) => setSaveError(normalizeApiError(err)));
+                  }}
                   className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold"
+                  disabled={knowledgeSession.busy}
                 >
-                  Submit Test
+                  {knowledgeSession.busy ? "Submitting…" : "Submit Test"}
                   <CheckCheck className="w-4 h-4 ml-2" />
                 </Button>
               )}
@@ -2612,6 +2775,18 @@ export function MentorOnboardingPage() {
               </button>
             )}
           </motion.div>
+          <LeaveAssessmentDialog
+            open={knowledgeSession.leaveDialogOpen}
+            onStay={knowledgeSession.stay}
+            onLeave={() => void knowledgeSession.confirmLeave()}
+          />
+          <AttentionWarningDialog
+            open={!!knowledgeSession.attentionAlert}
+            title={knowledgeSession.attentionAlert?.title ?? ""}
+            message={knowledgeSession.attentionAlert?.message ?? ""}
+            onContinue={knowledgeSession.dismissAttentionAlert}
+          />
+          </AssessmentActiveShell>
         )}
 
         {/* ──────── KNOWLEDGE RESULT ──────── */}
@@ -2788,10 +2963,10 @@ export function MentorOnboardingPage() {
             </div>
 
             <Button
-              onClick={() => { setPqIdx(0); setPAnswers(Array(pedagogyQuestions.length).fill(null)); go("pedagogy-quiz"); }}
+              onClick={() => go("pedagogy-preflight")}
               className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-semibold"
             >
-              Take pedagogy test now
+              Start test
               <ArrowRight className="w-4 h-4 ml-2" />
             </Button>
             <button
@@ -2813,8 +2988,43 @@ export function MentorOnboardingPage() {
           </motion.div>
         )}
 
+        {flow === "pedagogy-preflight" && (
+          <AssessmentPreflight
+            summary={pedagogySession.summary}
+            summaryLoading={pedagogySession.summaryLoading}
+            camera={pedagogySession.camera}
+            onStart={() => pedagogySession.start()}
+            onDefer={() => void deferAssessment("pedagogy")}
+            starting={pedagogySession.starting}
+            startError={pedagogySession.startError}
+          />
+        )}
+
+        {flow === "pedagogy-ended" && (
+          <AssessmentEndedScreen
+            attempt={pedagogySession.attempt}
+            kind={
+              pedagogySession.attempt?.status === "EXPIRED" ||
+              pedagogySession.attempt?.terminationReason === "TIME_EXPIRED"
+                ? "expired"
+                : "terminated"
+            }
+            assessmentName="Pedagogy Assessment"
+            onBack={() => go("pedagogy-preflight")}
+          />
+        )}
+
         {/* ──────── PEDAGOGY QUIZ ──────── */}
-        {flow === "pedagogy-quiz" && (
+        {flow === "pedagogy-quiz" && pedagogySession.attempt && (
+          <AssessmentActiveShell
+            attempt={pedagogySession.attempt}
+            assessmentName="Pedagogy Assessment"
+            cameraStream={pedagogySession.camera.stream}
+            cameraOn={pedagogySession.camera.ready}
+            warning={pedagogySession.env.warning}
+            onDismissWarning={pedagogySession.env.dismissWarning}
+            onLeaveRequest={pedagogySession.requestLeave}
+          >
           <motion.div
             key={`pq-${pqIdx}`}
             initial={{ opacity: 0, x: 20 }}
@@ -2850,6 +3060,7 @@ export function MentorOnboardingPage() {
                       const next = [...pAnswers];
                       next[pqIdx] = oi;
                       setPAnswers(next);
+                      void pedagogySession.persistAnswers(JSON.stringify(next));
                     }}
                     className={`w-full text-left px-5 py-4 rounded-xl border-2 text-sm transition-all leading-relaxed ${
                       pAnswers[pqIdx] === oi
@@ -2882,15 +3093,36 @@ export function MentorOnboardingPage() {
                 </Button>
               ) : (
                 <Button
-                  onClick={() => go("pedagogy-result")}
+                  onClick={() => {
+                    void pedagogySession
+                      .submit({
+                        score: pScorePercent,
+                        rating: Number(pRating.toFixed(2)),
+                        answersJson: JSON.stringify(pAnswers),
+                      })
+                      .catch((err) => setSaveError(normalizeApiError(err)));
+                  }}
                   className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground font-semibold"
+                  disabled={pedagogySession.busy}
                 >
-                  Submit Assessment
+                  {pedagogySession.busy ? "Submitting…" : "Submit Assessment"}
                   <CheckCheck className="w-4 h-4 ml-2" />
                 </Button>
               )}
             </div>
           </motion.div>
+          <LeaveAssessmentDialog
+            open={pedagogySession.leaveDialogOpen}
+            onStay={pedagogySession.stay}
+            onLeave={() => void pedagogySession.confirmLeave()}
+          />
+          <AttentionWarningDialog
+            open={!!pedagogySession.attentionAlert}
+            title={pedagogySession.attentionAlert?.title ?? ""}
+            message={pedagogySession.attentionAlert?.message ?? ""}
+            onContinue={pedagogySession.dismissAttentionAlert}
+          />
+          </AssessmentActiveShell>
         )}
 
         {/* ──────── PEDAGOGY RESULT ──────── */}

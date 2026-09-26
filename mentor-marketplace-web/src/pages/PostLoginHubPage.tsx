@@ -69,7 +69,7 @@ export function PostLoginHubPage() {
 
   const loadHub = useCallback(async () => {
     if (getStoredRoles().some((r) => r === "admin" || r === "super_admin")) {
-      navigate("/admin/kyc", { replace: true });
+      navigate("/admin/overview", { replace: true });
       return;
     }
     // Dashboard is the source of truth. Interests are optional and must not

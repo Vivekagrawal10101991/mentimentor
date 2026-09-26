@@ -62,6 +62,14 @@ app:
     join-late-minutes: ${SESSION_JOIN_LATE_MINUTES:30}
     default-duration-minutes: ${SESSION_DEFAULT_DURATION_MINUTES:60}
 
+  # Mentor academic / pedagogy assessment attempt rules (server-authoritative).
+  assessment:
+    max-attempts: ${ASSESSMENT_MAX_ATTEMPTS:2}
+    knowledge-duration-minutes: ${ASSESSMENT_KNOWLEDGE_DURATION_MINUTES:15}
+    pedagogy-duration-minutes: ${ASSESSMENT_PEDAGOGY_DURATION_MINUTES:20}
+    # Neutral admin "Review recommended" flag threshold (not pricing / not a misconduct label).
+    integrity-review-warning-threshold: ${ASSESSMENT_INTEGRITY_REVIEW_WARNING_THRESHOLD:5}
+
   otp:
     # Requirement: OTP expiry is 5 minutes
     ttl-seconds: ${OTP_TTL_SECONDS:300}

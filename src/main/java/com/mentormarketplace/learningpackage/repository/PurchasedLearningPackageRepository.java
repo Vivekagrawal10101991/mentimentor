@@ -1,6 +1,7 @@
 package com.mentormarketplace.learningpackage.repository;
 
 import com.mentormarketplace.learningpackage.model.LearningPackageStatus;
+import com.mentormarketplace.learningpackage.model.LearningPackageType;
 import com.mentormarketplace.learningpackage.model.PurchasedLearningPackage;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -8,6 +9,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -36,4 +39,51 @@ public interface PurchasedLearningPackageRepository extends JpaRepository<Purcha
               AND p.expiresAt < :now
             """)
     List<PurchasedLearningPackage> findExpiredActive(@Param("now") Instant now);
+
+    long countByPackageTypeAndStatus(LearningPackageType packageType, LearningPackageStatus status);
+
+    long countByPackageType(LearningPackageType packageType);
+
+    @Query("""
+            select coalesce(sum(p.learnerPaidAmount), 0)
+            from PurchasedLearningPackage p
+            where p.packageType = :type
+              and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
+            """)
+    java.math.BigDecimal sumLearnerPaidByType(@Param("type") LearningPackageType type);
+
+    @Query("""
+            select coalesce(sum(p.platformCommissionAmount), 0)
+            from PurchasedLearningPackage p
+            where p.packageType = :type
+              and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
+            """)
+    java.math.BigDecimal sumCommissionByType(@Param("type") LearningPackageType type);
+
+    @Query("""
+            select coalesce(sum(p.purchasedClassCount), 0),
+                   coalesce(sum(p.remainingClassCount), 0)
+            from PurchasedLearningPackage p
+            where p.packageType = :type
+              and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
+            """)
+    Object[] classCountsByType(@Param("type") LearningPackageType type);
+
+    @Query(
+            value = """
+                    select p from PurchasedLearningPackage p
+                    where (:packageType is null or p.packageType = :packageType)
+                      and (:status is null or p.status = :status)
+                    """,
+            countQuery = """
+                    select count(p) from PurchasedLearningPackage p
+                    where (:packageType is null or p.packageType = :packageType)
+                      and (:status is null or p.status = :status)
+                    """
+    )
+    Page<PurchasedLearningPackage> searchAdmin(
+            @Param("packageType") LearningPackageType packageType,
+            @Param("status") LearningPackageStatus status,
+            Pageable pageable
+    );
 }

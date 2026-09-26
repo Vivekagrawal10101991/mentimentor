@@ -4,6 +4,9 @@ import com.mentormarketplace.admin.dto.MentorKycQueueItem;
 import com.mentormarketplace.admin.dto.ParentKycQueueItem;
 import com.mentormarketplace.admin.dto.PendingKycResponse;
 import com.mentormarketplace.admin.dto.UserSelfKycQueueItem;
+import com.mentormarketplace.admin.ops.support.AdminActorResolver;
+import com.mentormarketplace.admin.ops.support.AdminActorResolver.AdminActor;
+import com.mentormarketplace.admin.service.AdminAuditService;
 import com.mentormarketplace.admin.service.AdminKycService;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
@@ -16,12 +19,15 @@ import com.mentormarketplace.parent.model.ParentDetails;
 import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 @Service
 public class AdminKycServiceImpl implements AdminKycService {
@@ -30,17 +36,23 @@ public class AdminKycServiceImpl implements AdminKycService {
     private final UserRepository userRepository;
     private final MentorRepository mentorRepository;
     private final MentorIdentityDocumentService mentorIdentityDocumentService;
+    private final AdminAuditService adminAuditService;
+    private final AdminActorResolver adminActorResolver;
 
     public AdminKycServiceImpl(
             ParentDetailsRepository parentDetailsRepository,
             UserRepository userRepository,
             MentorRepository mentorRepository,
-            MentorIdentityDocumentService mentorIdentityDocumentService
+            MentorIdentityDocumentService mentorIdentityDocumentService,
+            AdminAuditService adminAuditService,
+            AdminActorResolver adminActorResolver
     ) {
         this.parentDetailsRepository = parentDetailsRepository;
         this.userRepository = userRepository;
         this.mentorRepository = mentorRepository;
         this.mentorIdentityDocumentService = mentorIdentityDocumentService;
+        this.adminAuditService = adminAuditService;
+        this.adminActorResolver = adminActorResolver;
     }
 
     @Override
@@ -76,6 +88,8 @@ public class AdminKycServiceImpl implements AdminKycService {
         requireSubmitted(d.getKycStatus());
         d.setKycStatus(KycStatus.VERIFIED);
         parentDetailsRepository.save(d);
+        audit("PARENT_KYC_APPROVED", "PARENT", parentDetailsId.toString(),
+                KycStatus.SUBMITTED.name(), KycStatus.VERIFIED.name(), null);
     }
 
     @Override
@@ -86,6 +100,8 @@ public class AdminKycServiceImpl implements AdminKycService {
         requireSubmitted(d.getKycStatus());
         d.setKycStatus(KycStatus.REJECTED);
         parentDetailsRepository.save(d);
+        audit("PARENT_KYC_REJECTED", "PARENT", parentDetailsId.toString(),
+                KycStatus.SUBMITTED.name(), KycStatus.REJECTED.name(), reason);
     }
 
     @Override
@@ -98,6 +114,8 @@ public class AdminKycServiceImpl implements AdminKycService {
         }
         u.setSelfKycStatus(KycStatus.VERIFIED);
         userRepository.save(u);
+        audit("USER_SELF_KYC_APPROVED", "MENTEE", userId.toString(),
+                KycStatus.SUBMITTED.name(), KycStatus.VERIFIED.name(), null);
     }
 
     @Override
@@ -110,6 +128,8 @@ public class AdminKycServiceImpl implements AdminKycService {
         }
         u.setSelfKycStatus(KycStatus.REJECTED);
         userRepository.save(u);
+        audit("USER_SELF_KYC_REJECTED", "MENTEE", userId.toString(),
+                KycStatus.SUBMITTED.name(), KycStatus.REJECTED.name(), reason);
     }
 
     @Override
@@ -118,8 +138,18 @@ public class AdminKycServiceImpl implements AdminKycService {
         Mentor mentor = mentorRepository.findById(mentorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Mentor not found"));
         requireMentorUnderReview(mentor);
+        AdminActor actor = safeActor();
         mentor.setVerificationStatus("VERIFIED");
+        mentor.setVerificationRejectReason(null);
+        mentor.setVerificationNeedsMoreInfo(false);
+        mentor.setVerificationInfoRequestNote(null);
+        mentor.setVerificationReviewedAt(Instant.now());
+        if (actor != null) {
+            mentor.setVerificationReviewedByAdminId(actor.id());
+        }
         mentorRepository.save(mentor);
+        audit("MENTOR_APPROVED", "MENTOR", mentorId.toString(),
+                "UNDER_REVIEW", "VERIFIED", null);
     }
 
     @Override
@@ -128,14 +158,69 @@ public class AdminKycServiceImpl implements AdminKycService {
         Mentor mentor = mentorRepository.findById(mentorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Mentor not found"));
         requireMentorUnderReview(mentor);
+        AdminActor actor = safeActor();
         mentor.setVerificationStatus("REJECTED");
+        mentor.setVerificationRejectReason(reason != null ? reason.trim() : null);
+        mentor.setVerificationNeedsMoreInfo(false);
+        mentor.setVerificationReviewedAt(Instant.now());
+        if (actor != null) {
+            mentor.setVerificationReviewedByAdminId(actor.id());
+        }
         mentorRepository.save(mentor);
+        audit("MENTOR_REJECTED", "MENTOR", mentorId.toString(),
+                "UNDER_REVIEW", "REJECTED", reason);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ResponseEntity<Resource> streamMentorDocument(UUID mentorId, MentorIdentityDocumentKind kind) {
         return mentorIdentityDocumentService.streamForAdmin(mentorId, kind);
+    }
+
+    private void audit(
+            String action,
+            String targetType,
+            String targetId,
+            String oldValue,
+            String newValue,
+            String reason
+    ) {
+        AdminActor actor = safeActor();
+        if (actor == null) {
+            return;
+        }
+        adminAuditService.record(
+                actor.id(),
+                actor.username(),
+                action,
+                targetType,
+                targetId,
+                oldValue,
+                newValue,
+                reason,
+                clientIp()
+        );
+    }
+
+    private AdminActor safeActor() {
+        try {
+            return adminActorResolver.requireActor();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String clientIp() {
+        var attrs = RequestContextHolder.getRequestAttributes();
+        if (!(attrs instanceof ServletRequestAttributes servletAttrs)) {
+            return null;
+        }
+        var request = servletAttrs.getRequest();
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     private static void requireSubmitted(KycStatus status) {

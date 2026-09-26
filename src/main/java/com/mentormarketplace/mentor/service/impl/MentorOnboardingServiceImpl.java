@@ -2,6 +2,9 @@ package com.mentormarketplace.mentor.service.impl;
 
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.mentor.MentorTrack;
+import com.mentormarketplace.mentor.assessment.model.AssessmentAttemptStatus;
+import com.mentormarketplace.mentor.assessment.model.AssessmentType;
+import com.mentormarketplace.mentor.assessment.repository.AssessmentAttemptRepository;
 import com.mentormarketplace.mentor.dto.onboarding.MentorOnboardingSaveRequest;
 import com.mentormarketplace.mentor.dto.onboarding.MentorOnboardingStatusResponse;
 import com.mentormarketplace.mentor.model.Mentor;
@@ -26,15 +29,18 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
     private final MentorRepository mentorRepository;
     private final UserRepository userRepository;
     private final MentorWorkItemRepository workItemRepository;
+    private final AssessmentAttemptRepository assessmentAttemptRepository;
 
     public MentorOnboardingServiceImpl(
             MentorRepository mentorRepository,
             UserRepository userRepository,
-            MentorWorkItemRepository workItemRepository
+            MentorWorkItemRepository workItemRepository,
+            AssessmentAttemptRepository assessmentAttemptRepository
     ) {
         this.mentorRepository = mentorRepository;
         this.userRepository = userRepository;
         this.workItemRepository = workItemRepository;
+        this.assessmentAttemptRepository = assessmentAttemptRepository;
     }
 
     @Override
@@ -141,20 +147,26 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
         }
 
         // Academic-only assessment scores — ignore silently for non-academic mentors.
+        // First-time scores must come from a SUBMITTED assessment attempt (or already exist
+        // for mentors who completed assessments before attempt tracking).
         boolean nonAcademic = MentorTrack.isNonAcademicOnly(mentor);
         if (!nonAcademic) {
-            if (request.knowledgeScore() != null) {
-                mentor.setKnowledgeScore(request.knowledgeScore());
-                mentor.setTestStatus(MentorTestStatus.COMPLETED);
+            if (canPersistAssessmentScore(mentor, AssessmentType.KNOWLEDGE, mentor.getKnowledgeRating())) {
+                if (request.knowledgeScore() != null) {
+                    mentor.setKnowledgeScore(request.knowledgeScore());
+                    mentor.setTestStatus(MentorTestStatus.COMPLETED);
+                }
+                if (request.knowledgeRating() != null) {
+                    mentor.setKnowledgeRating(scale2(request.knowledgeRating()));
+                }
             }
-            if (request.knowledgeRating() != null) {
-                mentor.setKnowledgeRating(scale2(request.knowledgeRating()));
-            }
-            if (request.pedagogyScore() != null) {
-                mentor.setPedagogyScore(request.pedagogyScore());
-            }
-            if (request.pedagogyRating() != null) {
-                mentor.setPedagogyRating(scale2(request.pedagogyRating()));
+            if (canPersistAssessmentScore(mentor, AssessmentType.PEDAGOGY, mentor.getPedagogyRating())) {
+                if (request.pedagogyScore() != null) {
+                    mentor.setPedagogyScore(request.pedagogyScore());
+                }
+                if (request.pedagogyRating() != null) {
+                    mentor.setPedagogyRating(scale2(request.pedagogyRating()));
+                }
             }
         }
 
@@ -423,6 +435,24 @@ public class MentorOnboardingServiceImpl implements MentorOnboardingService {
             return new ArrayList<>(List.of("video", "in_person"));
         }
         return new ArrayList<>(List.of("video"));
+    }
+
+    private boolean canPersistAssessmentScore(
+            Mentor mentor,
+            AssessmentType type,
+            BigDecimal existingRating
+    ) {
+        if (existingRating != null) {
+            return true;
+        }
+        if (mentor.getId() == null) {
+            return false;
+        }
+        return assessmentAttemptRepository.existsByMentorIdAndAssessmentTypeAndStatus(
+                mentor.getId(),
+                type,
+                AssessmentAttemptStatus.SUBMITTED
+        );
     }
 
     private static BigDecimal scale2(BigDecimal value) {

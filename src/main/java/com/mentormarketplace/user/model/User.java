@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -87,6 +88,11 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(name = "self_kyc_status", length = 24)
     private KycStatus selfKycStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_status", nullable = false, length = 24)
+    @ColumnDefault("'ACTIVE'")
+    private AccountStatus accountStatus = AccountStatus.ACTIVE;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_languages")
@@ -243,6 +249,14 @@ public class User {
 
     public void setSelfKycStatus(KycStatus selfKycStatus) {
         this.selfKycStatus = selfKycStatus;
+    }
+
+    public AccountStatus getAccountStatus() {
+        return accountStatus;
+    }
+
+    public void setAccountStatus(AccountStatus accountStatus) {
+        this.accountStatus = accountStatus;
     }
 
     @Transient

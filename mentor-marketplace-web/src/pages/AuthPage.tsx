@@ -373,7 +373,7 @@ export function AuthPage({
         navigate(roleGate.redirectTo, { replace: true });
         return;
       }
-      navigate("/admin/kyc", { replace: true });
+      navigate("/admin/overview", { replace: true });
     } catch (error) {
       setErrorMessage(normalizeApiError(error));
     } finally {
@@ -781,7 +781,7 @@ export function AdminLoginPage() {
       authMode="admin"
       roleGate={{
         anyOf: ["admin", "super_admin"],
-        redirectTo: "/admin/kyc",
+        redirectTo: "/admin/overview",
         failMessage:
           "This account is not allowed for the admin portal. Sign in with a portal username that has admin access.",
       }}

@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, useParams } from "react-router-dom";
 import { AppLayout } from "@/layouts/AppLayout";
+import { AdminLayout } from "@/components/admin/AdminLayout";
 import { BookingPage } from "@/pages/BookingPage";
 import { HomePage } from "@/pages/HomePage";
 import { AdminLoginPage, LoginPage, SignupPage } from "@/pages/AuthPage";
@@ -27,6 +28,24 @@ import { SessionRequestPage } from "@/pages/SessionRequestPage";
 import { StudyPartnerPage } from "@/pages/StudyPartnerPage";
 import { OnlineClassSessionPage } from "@/pages/OnlineClassSessionPage";
 import { VideoSessionPage } from "@/pages/VideoSessionPage";
+import { AdminOverviewPage } from "@/pages/admin/AdminOverviewPage";
+import { AdminMentorsPage } from "@/pages/admin/AdminMentorsPage";
+import { AdminMentorDetailPage } from "@/pages/admin/AdminMentorDetailPage";
+import { AdminMenteesPage } from "@/pages/admin/AdminMenteesPage";
+import { AdminMenteeDetailPage } from "@/pages/admin/AdminMenteeDetailPage";
+import { AdminBookingsPage } from "@/pages/admin/AdminBookingsPage";
+import { AdminBookingDetailPage } from "@/pages/admin/AdminBookingDetailPage";
+import { AdminFinancePage } from "@/pages/admin/AdminFinancePage";
+import { AdminPackagesPage } from "@/pages/admin/AdminPackagesPage";
+import { AdminPricingPage } from "@/pages/admin/AdminPricingPage";
+import { AdminVerificationPage } from "@/pages/admin/AdminVerificationPage";
+import { AdminAssessmentsPage } from "@/pages/admin/AdminAssessmentsPage";
+import { AdminReportsPage } from "@/pages/admin/AdminReportsPage";
+import { AdminCategoriesPage } from "@/pages/admin/AdminCategoriesPage";
+import { AdminCalendarPage } from "@/pages/admin/AdminCalendarPage";
+import { AdminNotificationsPage } from "@/pages/admin/AdminNotificationsPage";
+import { AdminAuditLogPage } from "@/pages/admin/AdminAuditLogPage";
+import { AdminSettingsPage } from "@/pages/admin/AdminSettingsPage";
 
 function SessionStartLegacyRedirect() {
   const { bookingId } = useParams<{ bookingId: string }>();
@@ -64,6 +83,31 @@ export const router = createBrowserRouter([
       { path: "account/verification", element: <AccountVerificationPage /> },
       { path: "account/details", element: <AccountDetailsPage /> },
       { path: "admin/login", element: <AdminLoginPage /> },
+      {
+        path: "admin",
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <Navigate to="/admin/overview" replace /> },
+          { path: "overview", element: <AdminOverviewPage /> },
+          { path: "mentors", element: <AdminMentorsPage /> },
+          { path: "mentors/:id", element: <AdminMentorDetailPage /> },
+          { path: "mentees", element: <AdminMenteesPage /> },
+          { path: "mentees/:id", element: <AdminMenteeDetailPage /> },
+          { path: "bookings", element: <AdminBookingsPage /> },
+          { path: "bookings/:id", element: <AdminBookingDetailPage /> },
+          { path: "finance", element: <AdminFinancePage /> },
+          { path: "packages", element: <AdminPackagesPage /> },
+          { path: "pricing", element: <AdminPricingPage /> },
+          { path: "verification", element: <AdminVerificationPage /> },
+          { path: "assessments", element: <AdminAssessmentsPage /> },
+          { path: "reports", element: <AdminReportsPage /> },
+          { path: "categories", element: <AdminCategoriesPage /> },
+          { path: "calendar", element: <AdminCalendarPage /> },
+          { path: "notifications", element: <AdminNotificationsPage /> },
+          { path: "audit-log", element: <AdminAuditLogPage /> },
+          { path: "settings", element: <AdminSettingsPage /> },
+        ],
+      },
       { path: "admin/kyc", element: <AdminKycPage /> },
       { path: "onboarding", element: <OnboardingPage /> },
       { path: "parent-verification", element: <ParentVerificationPage /> },

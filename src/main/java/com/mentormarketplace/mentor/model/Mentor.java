@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
@@ -100,6 +101,22 @@ public class Mentor {
 
     @Column(name = "verification_status", nullable = false, length = 24)
     private String verificationStatus = "PENDING";
+
+    @Column(name = "verification_reject_reason", length = 1000)
+    private String verificationRejectReason;
+
+    @Column(name = "verification_reviewed_at")
+    private Instant verificationReviewedAt;
+
+    @Column(name = "verification_reviewed_by_admin_id")
+    private UUID verificationReviewedByAdminId;
+
+    @Column(name = "verification_needs_more_info", nullable = false)
+    @ColumnDefault("false")
+    private boolean verificationNeedsMoreInfo = false;
+
+    @Column(name = "verification_info_request_note", length = 1000)
+    private String verificationInfoRequestNote;
 
     @Column(name = "pan_last4", length = 4)
     private String panLast4;
@@ -397,6 +414,46 @@ public class Mentor {
 
     public void setVerificationStatus(String verificationStatus) {
         this.verificationStatus = verificationStatus;
+    }
+
+    public String getVerificationRejectReason() {
+        return verificationRejectReason;
+    }
+
+    public void setVerificationRejectReason(String verificationRejectReason) {
+        this.verificationRejectReason = verificationRejectReason;
+    }
+
+    public Instant getVerificationReviewedAt() {
+        return verificationReviewedAt;
+    }
+
+    public void setVerificationReviewedAt(Instant verificationReviewedAt) {
+        this.verificationReviewedAt = verificationReviewedAt;
+    }
+
+    public UUID getVerificationReviewedByAdminId() {
+        return verificationReviewedByAdminId;
+    }
+
+    public void setVerificationReviewedByAdminId(UUID verificationReviewedByAdminId) {
+        this.verificationReviewedByAdminId = verificationReviewedByAdminId;
+    }
+
+    public boolean isVerificationNeedsMoreInfo() {
+        return verificationNeedsMoreInfo;
+    }
+
+    public void setVerificationNeedsMoreInfo(boolean verificationNeedsMoreInfo) {
+        this.verificationNeedsMoreInfo = verificationNeedsMoreInfo;
+    }
+
+    public String getVerificationInfoRequestNote() {
+        return verificationInfoRequestNote;
+    }
+
+    public void setVerificationInfoRequestNote(String verificationInfoRequestNote) {
+        this.verificationInfoRequestNote = verificationInfoRequestNote;
     }
 
     public String getPanLast4() {

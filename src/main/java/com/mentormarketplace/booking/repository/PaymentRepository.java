@@ -1,6 +1,9 @@
 package com.mentormarketplace.booking.repository;
 
 import com.mentormarketplace.booking.model.Payment;
+import com.mentormarketplace.booking.model.PaymentStatus;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -8,8 +11,11 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpecificationExecutor<Payment> {
 
     Optional<Payment> findTopByBooking_IdOrderByCreatedAtDesc(UUID bookingId);
 
@@ -20,4 +26,113 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     Page<Payment> findByBookingMenteeId(UUID menteeId, Pageable pageable);
 
     List<Payment> findByBooking_IdIn(Collection<UUID> bookingIds);
+
+    List<Payment> findByBooking_Id(UUID bookingId);
+
+    @Query("""
+            select coalesce(sum(p.amount), 0),
+                   coalesce(sum(p.platformFeeAmount), 0),
+                   coalesce(sum(p.mentorAmount), 0)
+            from Payment p
+            where p.status in :statuses
+              and coalesce(p.confirmedAt, p.createdAt) >= :fromTs
+              and coalesce(p.confirmedAt, p.createdAt) < :toTs
+            """)
+    Object[] aggregateTerminalPaid(
+            @Param("statuses") Collection<PaymentStatus> statuses,
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs
+    );
+
+    @Query("""
+            select coalesce(sum(p.amount), 0)
+            from Payment p
+            where p.status in :statuses
+              and coalesce(p.confirmedAt, p.createdAt) >= :fromTs
+              and coalesce(p.confirmedAt, p.createdAt) < :toTs
+            """)
+    BigDecimal sumGmv(
+            @Param("statuses") Collection<PaymentStatus> statuses,
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs
+    );
+
+    @Query("""
+            select coalesce(sum(p.platformFeeAmount), 0)
+            from Payment p
+            where p.status in :statuses
+              and coalesce(p.confirmedAt, p.createdAt) >= :fromTs
+              and coalesce(p.confirmedAt, p.createdAt) < :toTs
+            """)
+    BigDecimal sumPlatformFee(
+            @Param("statuses") Collection<PaymentStatus> statuses,
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs
+    );
+
+    @Query("""
+            select coalesce(sum(p.mentorAmount), 0)
+            from Payment p
+            where p.status in :statuses
+              and coalesce(p.confirmedAt, p.createdAt) >= :fromTs
+              and coalesce(p.confirmedAt, p.createdAt) < :toTs
+            """)
+    BigDecimal sumMentorAmount(
+            @Param("statuses") Collection<PaymentStatus> statuses,
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs
+    );
+
+    @Query(
+            value = """
+                    select p from Payment p
+                    where (:fromTs is null or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
+                      and (:toTs is null or coalesce(p.confirmedAt, p.createdAt) < :toTs)
+                      and (:status is null or p.status = :status)
+                    """,
+            countQuery = """
+                    select count(p) from Payment p
+                    where (:fromTs is null or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
+                      and (:toTs is null or coalesce(p.confirmedAt, p.createdAt) < :toTs)
+                      and (:status is null or p.status = :status)
+                    """
+    )
+    Page<Payment> searchAdmin(
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs,
+            @Param("status") PaymentStatus status,
+            Pageable pageable
+    );
+
+    @Query("""
+            select p from Payment p
+            where cast(p.id as string) = :q
+               or lower(p.paymentReference) like lower(concat('%', :q, '%'))
+               or lower(coalesce(p.providerOrderId, '')) like lower(concat('%', :q, '%'))
+            """)
+    List<Payment> searchQuick(@Param("q") String q, Pageable pageable);
+
+    @Query("""
+            select coalesce(sum(p.amount), 0),
+                   coalesce(sum(p.platformFeeAmount), 0),
+                   coalesce(sum(p.mentorAmount), 0)
+            from Payment p
+            where p.booking.mentor.id = :mentorId
+              and p.status in :statuses
+            """)
+    Object[] aggregateForMentor(
+            @Param("mentorId") UUID mentorId,
+            @Param("statuses") Collection<PaymentStatus> statuses
+    );
+
+    @Query("""
+            select coalesce(sum(p.amount), 0)
+            from Payment p
+            where p.booking.mentee.id = :menteeId
+              and p.status in :statuses
+            """)
+    BigDecimal sumPaidByMentee(
+            @Param("menteeId") UUID menteeId,
+            @Param("statuses") Collection<PaymentStatus> statuses
+    );
 }

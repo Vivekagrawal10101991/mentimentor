@@ -123,7 +123,7 @@ export function DashboardPage() {
       return;
     }
     if (hasPortalAdminRole(getStoredRoles())) {
-      navigate("/admin/kyc", { replace: true });
+      navigate("/admin/overview", { replace: true });
       return;
     }
     let cancelled = false;

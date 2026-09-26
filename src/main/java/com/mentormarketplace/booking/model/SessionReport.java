@@ -14,7 +14,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
 @Table(name = "session_reports")
@@ -39,9 +41,38 @@ public class SessionReport {
     @Column(length = 1000)
     private String details;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    @ColumnDefault("'NEW'")
+    private SessionReportStatus status = SessionReportStatus.NEW;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    @ColumnDefault("'MEDIUM'")
+    private SessionReportPriority priority = SessionReportPriority.MEDIUM;
+
+    @Column(name = "assigned_admin_id")
+    private UUID assignedAdminId;
+
+    @Column(name = "assigned_admin_username", length = 128)
+    private String assignedAdminUsername;
+
+    @Column(name = "internal_notes", columnDefinition = "TEXT")
+    private String internalNotes;
+
+    @Column(name = "resolution_notes", columnDefinition = "TEXT")
+    private String resolutionNotes;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(nullable = false)
+    private Instant updatedAt;
 
     public UUID getId() {
         return id;
@@ -81,5 +112,65 @@ public class SessionReport {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public SessionReportStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SessionReportStatus status) {
+        this.status = status;
+    }
+
+    public SessionReportPriority getPriority() {
+        return priority;
+    }
+
+    public void setPriority(SessionReportPriority priority) {
+        this.priority = priority;
+    }
+
+    public UUID getAssignedAdminId() {
+        return assignedAdminId;
+    }
+
+    public void setAssignedAdminId(UUID assignedAdminId) {
+        this.assignedAdminId = assignedAdminId;
+    }
+
+    public String getAssignedAdminUsername() {
+        return assignedAdminUsername;
+    }
+
+    public void setAssignedAdminUsername(String assignedAdminUsername) {
+        this.assignedAdminUsername = assignedAdminUsername;
+    }
+
+    public String getInternalNotes() {
+        return internalNotes;
+    }
+
+    public void setInternalNotes(String internalNotes) {
+        this.internalNotes = internalNotes;
+    }
+
+    public String getResolutionNotes() {
+        return resolutionNotes;
+    }
+
+    public void setResolutionNotes(String resolutionNotes) {
+        this.resolutionNotes = resolutionNotes;
+    }
+
+    public Instant getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(Instant resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 }

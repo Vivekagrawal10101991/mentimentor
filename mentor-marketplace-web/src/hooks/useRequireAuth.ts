@@ -7,7 +7,7 @@ import { getStoredAccessToken, getStoredRoles } from "@/lib/sessionUser";
 /**
  * Blocks rendering until the user is signed in. Unsigned visitors are sent to
  * login (with return to the current path, or `fallbackReturn`).
- * Portal admin sessions are sent to `/admin/kyc` so member APIs are not called.
+ * Portal admin sessions are sent to `/admin/overview` so member APIs are not called.
  */
 export function useRequireAuth(options?: {
   authPath?: "/login" | "/signup";
@@ -35,7 +35,7 @@ export function useRequireAuth(options?: {
     }
     if (hasPortalAdminRole(getStoredRoles())) {
       setAllowed(false);
-      navigate("/admin/kyc", { replace: true });
+      navigate("/admin/overview", { replace: true });
       return;
     }
     setAllowed(true);

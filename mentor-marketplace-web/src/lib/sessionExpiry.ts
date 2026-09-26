@@ -80,7 +80,7 @@ export function redirectToSignInForExpiredSession(options?: {
   const returnTo =
     options?.returnTo ??
     (portalSession
-      ? "/admin/kyc"
+      ? "/admin/overview"
       : (pathname + search).length > 0
         ? pathname + search
         : "/");

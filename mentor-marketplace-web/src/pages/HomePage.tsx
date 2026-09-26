@@ -116,7 +116,7 @@ export function HomePage() {
   const [selectedMentor, setSelectedMentor] = useState<number | null>(null);
   const signedIn = !!getStoredAccessToken();
   const portalAdmin = signedIn && hasPortalAdminRole(getStoredRoles());
-  const accountPath = portalAdmin ? "/admin/kyc" : "/profiles";
+  const accountPath = portalAdmin ? "/admin/overview" : "/profiles";
   const accountLabel = portalAdmin ? "Admin portal" : "My account";
 
   return (

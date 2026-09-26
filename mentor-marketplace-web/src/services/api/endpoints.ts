@@ -17,6 +17,25 @@ export const endpoints = {
   requestMentorReject: (requestId: string) => `/requests/${requestId}/mentor/reject`,
   mentorsMeProfile: "/mentors/me/profile",
   mentorsMeOnboarding: "/mentors/me/onboarding",
+  mentorAssessmentSummary: (type: "KNOWLEDGE" | "PEDAGOGY") =>
+    `/mentors/me/assessments/${type}`,
+  mentorAssessmentAttempts: (type: "KNOWLEDGE" | "PEDAGOGY") =>
+    `/mentors/me/assessments/${type}/attempts`,
+  mentorAssessmentCurrent: (type: "KNOWLEDGE" | "PEDAGOGY") =>
+    `/mentors/me/assessments/${type}/attempt/current`,
+  mentorAssessmentSubmit: (attemptId: string) =>
+    `/mentors/me/assessments/attempts/${attemptId}/submit`,
+  mentorAssessmentTerminate: (attemptId: string) =>
+    `/mentors/me/assessments/attempts/${attemptId}/terminate`,
+  mentorAssessmentAnswers: (attemptId: string) =>
+    `/mentors/me/assessments/attempts/${attemptId}/answers`,
+  mentorAssessmentEnter: (attemptId: string) =>
+    `/mentors/me/assessments/attempts/${attemptId}/enter`,
+  mentorAssessmentIntegrityEvents: (attemptId: string) =>
+    `/mentors/me/assessments/attempts/${attemptId}/integrity-events`,
+  adminMentorAssessmentIntegrity: (mentorId: string) =>
+    `/admin/mentors/${mentorId}/assessment-integrity`,
+  adminAssessmentIntegrityAnalytics: "/admin/assessment-integrity/analytics",
   mentorsMeIntroVideo: "/mentors/me/intro-video",
   mentorsMeIntroVideoContent: "/mentors/me/intro-video/content",
   mentorsMeWork: "/mentors/me/work",
@@ -58,6 +77,21 @@ export const endpoints = {
   requestMentorConfirm: (requestId: string) =>
     `/requests/${requestId}/mentor/confirm`,
   adminPortalAdmins: "/admin/admins",
+  adminOverview: "/admin/overview",
+  adminSearch: "/admin/search",
+  adminMentors: "/admin/mentors",
+  adminMentorById: (id: string) => `/admin/mentors/${id}`,
+  adminMentorSuspend: (id: string) => `/admin/mentors/${id}/suspend`,
+  adminMentorReactivate: (id: string) => `/admin/mentors/${id}/reactivate`,
+  adminMentees: "/admin/mentees",
+  adminMenteeById: (id: string) => `/admin/mentees/${id}`,
+  adminMenteeSuspend: (id: string) => `/admin/mentees/${id}/suspend`,
+  adminMenteeReactivate: (id: string) => `/admin/mentees/${id}/reactivate`,
+  adminBookings: "/admin/bookings",
+  adminBookingById: (id: string) => `/admin/bookings/${id}`,
+  adminFinanceSummary: "/admin/finance/summary",
+  adminFinanceTransactions: "/admin/finance/transactions",
+  adminVerification: "/admin/verification",
   adminKycPending: "/admin/kyc/pending",
   adminKycApproveParent: (parentDetailsId: string) =>
     `/admin/kyc/parent/${parentDetailsId}/approve`,
@@ -73,6 +107,23 @@ export const endpoints = {
     `/admin/kyc/mentors/${mentorId}/reject`,
   adminKycMentorDocument: (mentorId: string, kind: "pan" | "aadhaar") =>
     `/admin/kyc/mentors/${mentorId}/documents/${kind}`,
+  adminKycMentorRequestInfo: (mentorId: string) =>
+    `/admin/kyc/mentors/${mentorId}/request-info`,
+  adminAssessments: "/admin/assessments",
+  adminReports: "/admin/reports",
+  adminReportById: (id: string) => `/admin/reports/${id}`,
+  adminPackagesSummary: "/admin/packages/summary",
+  adminPackages: "/admin/packages",
+  adminCategories: "/admin/categories",
+  adminCalendar: "/admin/calendar",
+  adminCalendarRetrySync: (bookingId: string) =>
+    `/admin/calendar/bookings/${bookingId}/retry-sync`,
+  adminCalendarResolveIssue: (bookingId: string) =>
+    `/admin/calendar/issues/${bookingId}/resolve`,
+  adminNotifications: "/admin/notifications",
+  adminNotificationRead: (id: string) => `/admin/notifications/${id}/read`,
+  adminAuditLog: "/admin/audit-log",
+  adminSettings: "/admin/settings",
   mentorsMeIdentityDocuments: "/mentors/me/identity-documents",
   mentorsMeIdentityDocument: (kind: "pan" | "aadhaar") =>
     `/mentors/me/identity-documents/${kind}`,

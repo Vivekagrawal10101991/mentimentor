@@ -23,7 +23,7 @@ export function AppLayout() {
     location.pathname === "/account/verification" ||
     location.pathname === "/account/details" ||
     location.pathname === "/admin/login" ||
-    location.pathname === "/admin/kyc" ||
+    location.pathname.startsWith("/admin") ||
     location.pathname === "/parent-verification" ||
     location.pathname === "/profiles" ||
     location.pathname === "/profiles/mentee" ||
@@ -80,10 +80,10 @@ export function AppLayout() {
               portalAdmin ? (
                 <>
                   <Link
-                    to="/admin/kyc"
+                    to="/admin/overview"
                     className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"
                   >
-                    KYC review
+                    Admin portal
                   </Link>
                   <button
                     type="button"
