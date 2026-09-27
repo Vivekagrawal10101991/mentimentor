@@ -67,12 +67,19 @@ public class AdminBookingOpsService {
         CalendarSyncStatus syncStatus = parseSyncStatus(calendarSyncStatus);
         PaymentStatus payStatus = parsePaymentStatus(paymentStatus);
 
+        boolean hasFrom = from != null;
+        boolean hasTo = to != null;
+        Instant fromTs = hasFrom ? from : Instant.EPOCH;
+        Instant toTs = hasTo ? to : Instant.EPOCH;
+
         Page<Booking> result = bookingRepository.searchAdmin(
                 bookingStatus,
                 mentorId,
                 menteeId,
-                from,
-                to,
+                hasFrom,
+                fromTs,
+                hasTo,
+                toTs,
                 syncStatus,
                 AdminOpsMapping.blankToNull(category),
                 PageRequest.of(page, Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "scheduledTime"))

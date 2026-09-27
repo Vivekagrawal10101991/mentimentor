@@ -117,6 +117,7 @@ function mapSearchItem(raw: Record<string, unknown>): MentorSearchItem {
         ? raw.nextAvailableAt
         : undefined,
     location,
+    hasShowcase: Boolean(raw.hasShowcase),
   };
 }
 

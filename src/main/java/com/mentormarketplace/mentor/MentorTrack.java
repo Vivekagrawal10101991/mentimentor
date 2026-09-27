@@ -94,8 +94,9 @@ public final class MentorTrack {
     }
 
     /**
-     * Showcase / portfolio media is public only after onboarding is complete
-     * and identity verification has been submitted (UNDER_REVIEW or VERIFIED).
+     * Public marketplace visibility (search, showcase, intro media) only after
+     * onboarding is complete and identity verification has been submitted
+     * (UNDER_REVIEW or VERIFIED). Profiles still in PENDING are not public.
      */
     public static boolean isShowcasePubliclyVisible(Mentor mentor) {
         if (mentor == null) {

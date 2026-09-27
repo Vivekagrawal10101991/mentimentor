@@ -86,19 +86,21 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpec
     @Query(
             value = """
                     select p from Payment p
-                    where (:fromTs is null or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
-                      and (:toTs is null or coalesce(p.confirmedAt, p.createdAt) < :toTs)
+                    where (:hasFrom = false or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
+                      and (:hasTo = false or coalesce(p.confirmedAt, p.createdAt) < :toTs)
                       and (:status is null or p.status = :status)
                     """,
             countQuery = """
                     select count(p) from Payment p
-                    where (:fromTs is null or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
-                      and (:toTs is null or coalesce(p.confirmedAt, p.createdAt) < :toTs)
+                    where (:hasFrom = false or coalesce(p.confirmedAt, p.createdAt) >= :fromTs)
+                      and (:hasTo = false or coalesce(p.confirmedAt, p.createdAt) < :toTs)
                       and (:status is null or p.status = :status)
                     """
     )
     Page<Payment> searchAdmin(
+            @Param("hasFrom") boolean hasFrom,
             @Param("fromTs") Instant fromTs,
+            @Param("hasTo") boolean hasTo,
             @Param("toTs") Instant toTs,
             @Param("status") PaymentStatus status,
             Pageable pageable

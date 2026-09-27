@@ -290,6 +290,11 @@ public class MentorServiceImpl implements MentorService {
         List<MentorSearchItem> scored = new ArrayList<>(candidates.size());
 
         for (Mentor mentor : candidates) {
+            // Hide profiles that have not finished onboarding + submitted verification.
+            if (!MentorTrack.isShowcasePubliclyVisible(mentor)) {
+                continue;
+            }
+
             MentorAvailabilityRedisRepository.LiveAvailability live = availabilityByMentor.get(mentor.getId());
 
             if (filterByPin) {
@@ -323,6 +328,8 @@ public class MentorServiceImpl implements MentorService {
         boolean available = live != null && live.available();
         User u = mentor.getUser();
         List<String> languages = List.copyOf(mentor.getLanguages());
+        boolean hasShowcase = MentorTrack.isNonAcademicOnly(mentor)
+                && MentorTrack.isShowcasePubliclyVisible(mentor);
         return new MentorSearchItem(
                 mentor.getId(),
                 displayNameForUser(u),
@@ -333,7 +340,8 @@ public class MentorServiceImpl implements MentorService {
                 languages,
                 available,
                 distanceMeters,
-                approximateLocationLabel(u)
+                approximateLocationLabel(u),
+                hasShowcase
         );
     }
 

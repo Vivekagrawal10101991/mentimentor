@@ -439,6 +439,8 @@ export interface MentorSearchItem {
   isAvailableNow: boolean;
   nextAvailableAt?: string;
   location: Location;
+  /** True when non-academic showcase is publicly viewable (onboarding + verification submitted). */
+  hasShowcase?: boolean;
 }
 
 export interface Pagination {

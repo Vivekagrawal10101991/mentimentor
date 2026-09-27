@@ -106,7 +106,7 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
 
     @Query(
             value = """
-                    select b from Booking b
+                    select distinct b from Booking b
                     left join b.mentee mentee
                     left join b.mentor mentor
                     left join mentor.user mentorUser
@@ -114,8 +114,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
                     where (:status is null or b.status = :status)
                       and (:mentorId is null or mentor.id = :mentorId)
                       and (:menteeId is null or mentee.id = :menteeId)
-                      and (:fromTs is null or b.scheduledTime >= :fromTs)
-                      and (:toTs is null or b.scheduledTime < :toTs)
+                      and (:hasFrom = false or b.scheduledTime >= :fromTs)
+                      and (:hasTo = false or b.scheduledTime < :toTs)
                       and (:calendarSyncStatus is null or b.calendarSyncStatus = :calendarSyncStatus)
                       and (:category is null
                            or lower(e.category) = lower(cast(:category as string)))
@@ -128,8 +128,8 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
                     where (:status is null or b.status = :status)
                       and (:mentorId is null or mentor.id = :mentorId)
                       and (:menteeId is null or mentee.id = :menteeId)
-                      and (:fromTs is null or b.scheduledTime >= :fromTs)
-                      and (:toTs is null or b.scheduledTime < :toTs)
+                      and (:hasFrom = false or b.scheduledTime >= :fromTs)
+                      and (:hasTo = false or b.scheduledTime < :toTs)
                       and (:calendarSyncStatus is null or b.calendarSyncStatus = :calendarSyncStatus)
                       and (:category is null
                            or lower(e.category) = lower(cast(:category as string)))
@@ -139,7 +139,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
             @Param("status") BookingStatus status,
             @Param("mentorId") UUID mentorId,
             @Param("menteeId") UUID menteeId,
+            @Param("hasFrom") boolean hasFrom,
             @Param("fromTs") Instant fromTs,
+            @Param("hasTo") boolean hasTo,
             @Param("toTs") Instant toTs,
             @Param("calendarSyncStatus") CalendarSyncStatus calendarSyncStatus,
             @Param("category") String category,

@@ -5,7 +5,6 @@ import {
   formatLocation,
   initialsFromName,
 } from "@/lib/mentorDisplay";
-import { isNonAcademicOnlyFromCategories } from "@/lib/mentorCategories";
 
 interface MentorCardProps {
   mentor: MentorSearchItem;
@@ -33,9 +32,7 @@ export function MentorCard({ mentor }: MentorCardProps) {
   const rating = Number(mentor.rating);
   const ratingLabel = Number.isFinite(rating) ? rating.toFixed(1) : "—";
   const initials = initialsFromName(mentor.fullName);
-  const showShowcase = isNonAcademicOnlyFromCategories(
-    mentor.expertise.map((e) => e.categoryId || e.categoryName || "")
-  );
+  const showShowcase = Boolean(mentor.hasShowcase);
 
   return (
     <article className="group card-surface-interactive flex flex-col p-5 sm:p-6">

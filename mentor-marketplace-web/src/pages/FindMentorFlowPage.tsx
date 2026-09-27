@@ -254,7 +254,7 @@ function searchItemToDummy(item: MentorSearchItem): DummyMentor {
       .slice(0, 4) as string[],
     mode: ["online", "offline"],
     rate,
-    showcase: true,
+    showcase: Boolean(item.hasShowcase),
   };
 }
 
@@ -464,10 +464,10 @@ export function FindMentorFlowPage() {
     goTo("matches");
   }
 
-  function mentorProfilePath(mentorId: string) {
-    return prefs.track === "non-academics"
-      ? `/mentors/${mentorId}/showcase`
-      : `/mentors/${mentorId}/book`;
+  function mentorProfilePath(mentor: Pick<DummyMentor, "id" | "showcase">) {
+    return mentor.showcase
+      ? `/mentors/${mentor.id}/showcase`
+      : `/mentors/${mentor.id}/book`;
   }
 
   async function handleStartLearning(mentor: DummyMentor) {
@@ -491,7 +491,7 @@ export function FindMentorFlowPage() {
     // Rematch: open this mentor for the existing request — do not create another request.
     if (isRematch) {
       clearRematchRequestId();
-      navigate(mentorProfilePath(mentor.id));
+      navigate(mentorProfilePath(mentor));
       return;
     }
 
@@ -515,7 +515,7 @@ export function FindMentorFlowPage() {
       clearFindMentorPrefs();
       clearRematchRequestId();
       // Open mentor page (packages / book) instead of dumping to the dashboard.
-      navigate(mentorProfilePath(mentor.id), { replace: true });
+      navigate(mentorProfilePath(mentor), { replace: true });
     } catch (err) {
       setStartError(normalizeApiError(err));
     } finally {
@@ -1432,7 +1432,7 @@ export function FindMentorFlowPage() {
                         onStart={handleStartLearning}
                         rematch={isRematch}
                         showcaseLink={
-                          prefs.track === "non-academics" || mentor.showcase
+                          mentor.showcase
                             ? `/mentors/${mentor.id}/showcase`
                             : null
                         }

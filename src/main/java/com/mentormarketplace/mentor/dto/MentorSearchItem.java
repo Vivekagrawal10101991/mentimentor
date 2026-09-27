@@ -14,6 +14,7 @@ public record MentorSearchItem(
         List<String> languages,
         boolean available,
         Double distanceMeters,
-        String approximateLocation
+        String approximateLocation,
+        boolean hasShowcase
 ) {
 }

@@ -17,7 +17,6 @@ import { MobileHeader } from "@/components/ui/mobile-header";
 import { TrustBadge } from "@/components/ui/trust-badge";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
-import { isNonAcademicOnlyFromCategories } from "@/lib/mentorCategories";
 import {
   formatLocation,
   initialsFromName,
@@ -407,9 +406,7 @@ export function SearchPage() {
                 <span className="line-clamp-1">{availabilityLabel(mentor)}</span>
               </span>
               <div className="flex items-center gap-2">
-                {isNonAcademicOnlyFromCategories(
-                  mentor.expertise.map((e) => e.categoryId || e.categoryName || "")
-                ) ? (
+                {mentor.hasShowcase ? (
                   <button
                     type="button"
                     className="text-xs text-gray-500 underline-offset-2 hover:text-gray-800 hover:underline"

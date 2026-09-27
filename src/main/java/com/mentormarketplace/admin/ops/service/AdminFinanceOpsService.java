@@ -94,9 +94,13 @@ public class AdminFinanceOpsService {
             toTs = to;
         }
         PaymentStatus paymentStatus = parseStatus(status);
+        boolean hasFrom = fromTs != null;
+        boolean hasTo = toTs != null;
         Page<Payment> result = paymentRepository.searchAdmin(
-                fromTs,
-                toTs,
+                hasFrom,
+                hasFrom ? fromTs : Instant.EPOCH,
+                hasTo,
+                hasTo ? toTs : Instant.EPOCH,
                 paymentStatus,
                 PageRequest.of(page, Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"))
         );
