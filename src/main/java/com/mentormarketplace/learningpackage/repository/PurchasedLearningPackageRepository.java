@@ -50,7 +50,7 @@ public interface PurchasedLearningPackageRepository extends JpaRepository<Purcha
             where p.packageType = :type
               and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
             """)
-    java.math.BigDecimal sumLearnerPaidByType(@Param("type") LearningPackageType type);
+    Number sumLearnerPaidByType(@Param("type") LearningPackageType type);
 
     @Query("""
             select coalesce(sum(p.platformCommissionAmount), 0)
@@ -58,16 +58,23 @@ public interface PurchasedLearningPackageRepository extends JpaRepository<Purcha
             where p.packageType = :type
               and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
             """)
-    java.math.BigDecimal sumCommissionByType(@Param("type") LearningPackageType type);
+    Number sumCommissionByType(@Param("type") LearningPackageType type);
 
     @Query("""
-            select coalesce(sum(p.purchasedClassCount), 0),
-                   coalesce(sum(p.remainingClassCount), 0)
+            select coalesce(sum(p.purchasedClassCount), 0)
             from PurchasedLearningPackage p
             where p.packageType = :type
               and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
             """)
-    Object[] classCountsByType(@Param("type") LearningPackageType type);
+    long sumPurchasedClassesByType(@Param("type") LearningPackageType type);
+
+    @Query("""
+            select coalesce(sum(p.remainingClassCount), 0)
+            from PurchasedLearningPackage p
+            where p.packageType = :type
+              and p.status <> com.mentormarketplace.learningpackage.model.LearningPackageStatus.PENDING_PAYMENT
+            """)
+    long sumRemainingClassesByType(@Param("type") LearningPackageType type);
 
     @Query(
             value = """

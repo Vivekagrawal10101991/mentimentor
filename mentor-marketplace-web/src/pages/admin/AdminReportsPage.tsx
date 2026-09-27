@@ -17,8 +17,8 @@ import {
 } from "@/features/admin";
 
 export function AdminReportsPage() {
-  const [filters, setFilters] = useState({ status: "OPEN", q: "" });
-  const [applied, setApplied] = useState({ status: "OPEN", q: "" });
+  const [filters, setFilters] = useState({ status: "NEW", q: "" });
+  const [applied, setApplied] = useState({ status: "NEW", q: "" });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -146,7 +146,9 @@ export function AdminReportsPage() {
             label: "Status",
             type: "select",
             options: [
-              { value: "OPEN", label: "Open" },
+              { value: "NEW", label: "New" },
+              { value: "INVESTIGATING", label: "Investigating" },
+              { value: "ACTION_REQUIRED", label: "Action required" },
               { value: "RESOLVED", label: "Resolved" },
               { value: "DISMISSED", label: "Dismissed" },
             ],

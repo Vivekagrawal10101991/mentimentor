@@ -163,8 +163,13 @@ public class AdminReportOpsService {
     }
 
     private static SessionReportStatus parseStatusRequired(String raw) {
+        String normalized = raw.trim().toUpperCase();
+        // UI historically used OPEN for the intake queue; map to NEW.
+        if ("OPEN".equals(normalized) || "PENDING".equals(normalized)) {
+            normalized = SessionReportStatus.NEW.name();
+        }
         try {
-            return SessionReportStatus.valueOf(raw.trim().toUpperCase());
+            return SessionReportStatus.valueOf(normalized);
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid report status");
         }

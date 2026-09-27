@@ -36,11 +36,10 @@ public class AdminPackageOpsService {
         for (LearningPackageType type : LearningPackageType.values()) {
             long unitsSold = packageRepository.countByPackageType(type)
                     - packageRepository.countByPackageTypeAndStatus(type, LearningPackageStatus.PENDING_PAYMENT);
-            BigDecimal gmv = nullToZero(packageRepository.sumLearnerPaidByType(type));
-            BigDecimal revenue = nullToZero(packageRepository.sumCommissionByType(type));
-            Object[] classCounts = packageRepository.classCountsByType(type);
-            long purchased = toLong(classCounts, 0);
-            long remaining = toLong(classCounts, 1);
+            BigDecimal gmv = toBigDecimal(packageRepository.sumLearnerPaidByType(type));
+            BigDecimal revenue = toBigDecimal(packageRepository.sumCommissionByType(type));
+            long purchased = packageRepository.sumPurchasedClassesByType(type);
+            long remaining = packageRepository.sumRemainingClassesByType(type);
             Double completionPct = purchased > 0
                     ? BigDecimal.valueOf(purchased - remaining)
                             .multiply(BigDecimal.valueOf(100))
@@ -51,10 +50,16 @@ public class AdminPackageOpsService {
             long refunded = packageRepository.countByPackageTypeAndStatus(type, LearningPackageStatus.REFUNDED);
             long denom = Math.max(unitsSold, 1);
             Double expiryPct = unitsSold > 0
-                    ? BigDecimal.valueOf(expired * 100.0 / denom).setScale(2, RoundingMode.HALF_UP).doubleValue()
+                    ? BigDecimal.valueOf(expired)
+                            .multiply(BigDecimal.valueOf(100))
+                            .divide(BigDecimal.valueOf(denom), 2, RoundingMode.HALF_UP)
+                            .doubleValue()
                     : null;
             Double refundPct = unitsSold > 0
-                    ? BigDecimal.valueOf(refunded * 100.0 / denom).setScale(2, RoundingMode.HALF_UP).doubleValue()
+                    ? BigDecimal.valueOf(refunded)
+                            .multiply(BigDecimal.valueOf(100))
+                            .divide(BigDecimal.valueOf(denom), 2, RoundingMode.HALF_UP)
+                            .doubleValue()
                     : null;
             byType.add(new PackageTypeSummaryDto(
                     type.name(),
@@ -126,17 +131,13 @@ public class AdminPackageOpsService {
         }
     }
 
-    private static BigDecimal nullToZero(BigDecimal v) {
-        return v == null ? BigDecimal.ZERO : v;
-    }
-
-    private static long toLong(Object[] row, int index) {
-        if (row == null || row.length <= index || row[index] == null) {
-            return 0L;
+    private static BigDecimal toBigDecimal(Number value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
         }
-        if (row[index] instanceof Number n) {
-            return n.longValue();
+        if (value instanceof BigDecimal bd) {
+            return bd;
         }
-        return Long.parseLong(row[index].toString());
+        return new BigDecimal(value.toString());
     }
 }
