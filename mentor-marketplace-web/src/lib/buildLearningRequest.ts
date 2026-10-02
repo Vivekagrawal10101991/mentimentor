@@ -86,7 +86,6 @@ function buildNonAcademicScheduleNotes(
 
   return [
     options?.mentorName ? `Preferred mentor: ${options.mentorName}` : null,
-    options?.mentorId ? `Mentor ref: ${options.mentorId}` : null,
     goalLabels.length ? `Goals: ${goalLabels.join(", ")}` : null,
     level ? `Starting from: ${level}` : null,
     prefLabels.length ? `Learning style: ${prefLabels.join(", ")}` : null,
@@ -152,7 +151,6 @@ export function buildLearningRequestFromPrefs(
   const primaryGrade = gradeLabel(prefs.fieldGrades[primaryField ?? ""]);
   const scheduleBits = [
     options?.mentorName ? `Preferred mentor: ${options.mentorName}` : null,
-    options?.mentorId ? `Mentor ref: ${options.mentorId}` : null,
     focusParts.length ? `Focus: ${focusParts.join(", ")}` : null,
     prefs.intent === "exam" && prefs.exam
       ? `Exam: ${examLabel(prefs.exam)}`

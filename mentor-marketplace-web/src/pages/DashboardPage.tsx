@@ -30,6 +30,19 @@ import type {
 
 type DashboardMode = "learn" | "teach";
 
+/** Hide internal mentor UUIDs that were historically embedded in schedule notes. */
+function formatScheduleNotes(raw: string | null | undefined, fallback = ""): string {
+  if (!raw || !raw.trim()) {
+    return fallback;
+  }
+  const cleaned = raw
+    .replace(/(?:^|\s*·\s*)Mentor ref:\s*[0-9a-f-]{36}/gi, "")
+    .replace(/^\s*·\s*|\s*·\s*$/g, "")
+    .replace(/\s*·\s*·\s*/g, " · ")
+    .trim();
+  return cleaned || fallback;
+}
+
 function statusClass(status: string) {
   const normalized = status.toLowerCase();
   if (normalized.includes("confirm") || normalized.includes("complete") || normalized.includes("accept")) {
@@ -364,7 +377,7 @@ export function DashboardPage() {
                       <SessionCard
                         key={session.id}
                         title={`${session.category} · ${session.subcategory}`}
-                        subtitle={session.preferredSchedule || session.scheduleType}
+                        subtitle={formatScheduleNotes(session.preferredSchedule, session.scheduleType)}
                         status={session.status}
                         mode={session.mode}
                         meta={session.locationPreference ?? undefined}
@@ -411,7 +424,7 @@ export function DashboardPage() {
                         <SessionCard
                           key={session.id}
                           title={`${session.category} · ${session.subcategory}`}
-                          subtitle={session.preferredSchedule || session.scheduleType}
+                          subtitle={formatScheduleNotes(session.preferredSchedule, session.scheduleType)}
                           status={session.status}
                           mode={session.mode}
                         />
@@ -674,7 +687,10 @@ export function DashboardPage() {
                               {request.category} · {request.subcategory}
                             </h3>
                             <p className="text-sm text-slate-600">
-                              {request.preferredSchedule || request.scheduleType}
+                              {formatScheduleNotes(
+                                request.preferredSchedule,
+                                request.scheduleType
+                              )}
                               {request.locationPreference
                                 ? ` · ${request.locationPreference}`
                                 : ""}
