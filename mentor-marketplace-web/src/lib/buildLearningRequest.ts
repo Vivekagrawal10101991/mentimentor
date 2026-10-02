@@ -15,19 +15,20 @@ import {
 } from "@/constants/nonAcademicCatalog";
 
 /**
- * Map academic find-mentor fields onto API category/subcategory buckets.
- * Preserves the pre-existing academic marketplace buckets so that flow stays intact.
+ * Map academic find-mentor fields onto marketplace category IDs.
+ * Category IDs match mentor onboarding / MentorTrack.ACADEMIC_CATEGORIES.
  */
 export function mapAcademicFieldToCategory(field: string | null): {
   categoryId: string;
   subcategoryId: string;
 } | null {
   if (!field) return null;
-  const codingLike = ["coding", "computer-science", "web-development"];
-  if (codingLike.includes(field)) {
-    return { categoryId: "technology", subcategoryId: "web-development" };
+  const academic = ACADEMIC_FIELDS.find((f) => f.id === field);
+  if (academic) {
+    // Subcategory is a ranking hint only — hard filter is category + mode.
+    return { categoryId: field, subcategoryId: "general" };
   }
-  return { categoryId: "career", subcategoryId: "interview-prep" };
+  return null;
 }
 
 function fieldLabel(fieldId: string): string {
@@ -148,6 +149,7 @@ export function buildLearningRequestFromPrefs(
     return grade ? `${fieldLabel(id)} (${grade})` : fieldLabel(id);
   });
 
+  const primaryGrade = gradeLabel(prefs.fieldGrades[primaryField ?? ""]);
   const scheduleBits = [
     options?.mentorName ? `Preferred mentor: ${options.mentorName}` : null,
     options?.mentorId ? `Mentor ref: ${options.mentorId}` : null,
@@ -165,7 +167,7 @@ export function buildLearningRequestFromPrefs(
 
   return {
     category: mapped.categoryId,
-    subcategory: mapped.subcategoryId,
+    subcategory: primaryGrade ?? mapped.subcategoryId,
     mode,
     scheduleType: "later",
     requestTrack: "academic",

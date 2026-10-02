@@ -43,16 +43,24 @@ import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.config.PaymentProperties;
 import com.mentormarketplace.learningpackage.service.LearningPackageService;
 import com.mentormarketplace.mentor.availability.schedule.service.BookableSlotPort;
+import com.mentormarketplace.notification.NotificationEventType;
+import com.mentormarketplace.notification.NotificationRelatedEntityType;
+import com.mentormarketplace.notification.dto.NotificationDispatchRequest;
+import com.mentormarketplace.notification.service.NotificationPort;
+import com.mentormarketplace.notification.support.BookingNotificationVariables;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,6 +79,8 @@ public class BookingContractServiceImpl implements BookingContractService {
     private final UserRepository userRepository;
     private final BookableSlotPort bookableSlotService;
     private final GoogleCalendarSyncPort googleCalendarSyncService;
+    private final NotificationPort notificationService;
+    private final BookingNotificationVariables bookingNotificationVariables;
 
     public BookingContractServiceImpl(
             BookingService bookingService,
@@ -84,7 +94,9 @@ public class BookingContractServiceImpl implements BookingContractService {
             SessionReportRepository sessionReportRepository,
             UserRepository userRepository,
             BookableSlotPort bookableSlotService,
-            GoogleCalendarSyncPort googleCalendarSyncService
+            GoogleCalendarSyncPort googleCalendarSyncService,
+            @Lazy NotificationPort notificationService,
+            BookingNotificationVariables bookingNotificationVariables
     ) {
         this.bookingService = bookingService;
         this.bookingRepository = bookingRepository;
@@ -98,6 +110,8 @@ public class BookingContractServiceImpl implements BookingContractService {
         this.userRepository = userRepository;
         this.bookableSlotService = bookableSlotService;
         this.googleCalendarSyncService = googleCalendarSyncService;
+        this.notificationService = notificationService;
+        this.bookingNotificationVariables = bookingNotificationVariables;
     }
 
     @Override
@@ -179,6 +193,9 @@ public class BookingContractServiceImpl implements BookingContractService {
 
         if (booking.getStatus() == BookingStatus.confirmed) {
             booking = googleCalendarSyncService.syncBooking(booking);
+            emitBookingNotification(booking, NotificationEventType.BOOKING_CONFIRMED, true, null);
+        } else {
+            emitBookingNotification(booking, NotificationEventType.BOOKING_REQUESTED, false, null);
         }
 
         idempotencyService.remember(idempotencyKey, booking.getId());
@@ -429,6 +446,9 @@ public class BookingContractServiceImpl implements BookingContractService {
         bookableSlotService.assertSlotAvailable(
                 booking.getMentor().getId(), request.scheduledStartTime(), booking.getId());
 
+        Instant previousStart = booking.getScheduledTime() != null
+                ? booking.getScheduledTime()
+                : booking.getStartTime();
         booking.setScheduledTime(request.scheduledStartTime());
         booking.setType(BookingType.SCHEDULED);
         Booking saved = bookingRepository.save(booking);
@@ -436,6 +456,7 @@ public class BookingContractServiceImpl implements BookingContractService {
         if (saved.getStatus() == BookingStatus.confirmed) {
             saved = googleCalendarSyncService.updateEventForReschedule(saved);
         }
+        emitBookingNotification(saved, NotificationEventType.BOOKING_RESCHEDULED, true, previousStart);
         return toViewerEnvelope(saved, actorUserId);
     }
 
@@ -462,7 +483,37 @@ public class BookingContractServiceImpl implements BookingContractService {
                     : reason.trim());
         }
         Booking saved = bookingRepository.save(booking);
+        emitBookingNotification(saved, NotificationEventType.BOOKING_CANCELLED, true, null);
         return toViewerEnvelope(saved, actorUserId);
+    }
+
+    private void emitBookingNotification(
+            Booking booking,
+            NotificationEventType eventType,
+            boolean calendarHandled,
+            Instant previousStart
+    ) {
+        try {
+            List<UUID> recipients = new ArrayList<>();
+            if (booking.getMentee() != null) {
+                recipients.add(booking.getMentee().getId());
+            }
+            if (booking.getMentor() != null && booking.getMentor().getUser() != null) {
+                recipients.add(booking.getMentor().getUser().getId());
+            }
+            Map<String, String> vars = previousStart != null
+                    ? bookingNotificationVariables.forReschedule(booking, previousStart)
+                    : bookingNotificationVariables.forBooking(booking);
+            notificationService.notify(NotificationDispatchRequest.builder(eventType)
+                    .recipients(recipients)
+                    .related(NotificationRelatedEntityType.BOOKING, booking.getId())
+                    .actionPath("/bookings/" + booking.getId() + "/session")
+                    .variables(vars)
+                    .calendarAlreadyHandled(calendarHandled)
+                    .build());
+        } catch (Exception ignored) {
+            // Notification failures must never affect booking lifecycle.
+        }
     }
 
     @Override

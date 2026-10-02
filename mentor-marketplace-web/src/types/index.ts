@@ -441,6 +441,12 @@ export interface MentorSearchItem {
   location: Location;
   /** True when non-academic showcase is publicly viewable (onboarding + verification submitted). */
   hasShowcase?: boolean;
+  /** Explainable relevance tier from backend recommendation ranking. */
+  matchType?: string | null;
+  matchReason?: string | null;
+  teachingMode?: string | null;
+  supportedAcademicLevels?: string[];
+  specializations?: string[];
 }
 
 export interface Pagination {

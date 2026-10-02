@@ -65,6 +65,11 @@ export type DummyMentor = {
   rate: number;
   /** When set, card can deep-link to showcase */
   showcase?: boolean;
+  matchType?: string | null;
+  matchReason?: string | null;
+  specializations?: string[];
+  supportedAcademicLevels?: string[];
+  subjectLabel?: string;
 };
 
 /** Placeholder mentors for academic matches when live search is empty. */

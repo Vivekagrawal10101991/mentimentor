@@ -8,9 +8,9 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * Hook points for future session reminders (1 hour / 10 minutes before class).
- * Does not send notifications yet — reuses existing booking data so a later
- * scheduled job can emit reminders without a new microservice.
+ * Hook points for session reminders (24 hours / 10 minutes before class).
+ * Consumed by {@code SessionReminderJob}. When Google Calendar already owns
+ * popup reminders for a booking, email reminders may be skipped by channel policy.
  */
 @Component
 public class SessionReminderPlanner {
@@ -23,7 +23,7 @@ public class SessionReminderPlanner {
             return List.of();
         }
         List<ReminderPlan> plans = new ArrayList<>(2);
-        plans.add(new ReminderPlan("SESSION_1H", start.minus(Duration.ofHours(1)), start));
+        plans.add(new ReminderPlan("SESSION_24H", start.minus(Duration.ofHours(24)), start));
         plans.add(new ReminderPlan("SESSION_10M", start.minus(Duration.ofMinutes(10)), start));
         return plans;
     }

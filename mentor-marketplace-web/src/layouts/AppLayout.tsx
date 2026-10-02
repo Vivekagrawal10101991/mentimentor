@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { User } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { NotificationBell } from "@/components/NotificationBell";
 import { SessionExpiryWatcher } from "@/components/SessionExpiryWatcher";
 import { clearFindMentorPrefs } from "@/lib/findMentorPrefs";
 import {
@@ -67,7 +68,7 @@ export function AppLayout() {
             to="/"
             className="group flex items-center rounded-2xl outline-none transition focus-visible:ring-4 focus-visible:ring-primary-500/25"
           >
-            <Logo className="h-8 w-auto" />
+            <Logo className="h-12 w-auto" />
           </Link>
           <nav className="flex flex-wrap items-center justify-end gap-0.5 sm:gap-1">
             <Link
@@ -114,6 +115,7 @@ export function AppLayout() {
                 >
                   Learn
                 </Link>
+                <NotificationBell />
                 <Link
                   to="/profiles"
                   className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition duration-250 hover:bg-slate-100/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/35"

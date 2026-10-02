@@ -3,6 +3,10 @@ package com.mentormarketplace.mentor.service.impl;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.mentor.MentorTrack;
+import com.mentormarketplace.mentor.matching.AcademicLevelSupport;
+import com.mentormarketplace.mentor.matching.MentorRelevance;
+import com.mentormarketplace.mentor.matching.MentorRelevanceRanker;
+import com.mentormarketplace.mentor.matching.MatchType;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityRequest;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityResponse;
 import com.mentormarketplace.mentor.availability.model.MentorAvailabilitySnapshot;
@@ -35,13 +39,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.Comparator;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Set;
 import java.util.Locale;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -49,6 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MentorServiceImpl implements MentorService {
+
+    private static final Logger log = LoggerFactory.getLogger(MentorServiceImpl.class);
 
     private final MentorRepository mentorRepository;
     private final UserRepository userRepository;
@@ -244,14 +251,12 @@ public class MentorServiceImpl implements MentorService {
             Double radiusKm,
             String pinCode,
             String matchMode,
+            String academicLevel,
             int page,
             int pageSize
     ) {
         if (category == null || category.isBlank()) {
             throw new BadRequestException("category is required");
-        }
-        if (subcategory == null || subcategory.isBlank()) {
-            throw new BadRequestException("subcategory is required");
         }
         if (page < 1) {
             throw new BadRequestException("page must be >= 1");
@@ -262,6 +267,10 @@ public class MentorServiceImpl implements MentorService {
         if (radiusKm != null) {
             throw new BadRequestException("radiusKm is no longer supported for mentor search");
         }
+
+        String normalizedCategory = category.trim();
+        String requestedSubcategory = subcategory == null ? "" : subcategory.trim();
+        String requestedLevel = academicLevel == null ? null : academicLevel.trim();
 
         boolean offline = matchMode != null && "offline".equalsIgnoreCase(matchMode.trim());
         String normalizedSearchPin = normalizePinCode(pinCode);
@@ -281,13 +290,10 @@ public class MentorServiceImpl implements MentorService {
         Map<UUID, MentorAvailabilityRedisRepository.LiveAvailability> availabilityByMentor = liveAvailable.stream()
                 .collect(Collectors.toMap(MentorAvailabilityRedisRepository.LiveAvailability::mentorId, item -> item));
 
-        List<Mentor> candidates = mentorRepository.findByExpertiseCategoryAndSubcategory(category, subcategory);
-        if (candidates.isEmpty()) {
-            // Soft fallback: same category, any subcategory (useful for non-academic Other / new skills)
-            candidates = mentorRepository.findByExpertiseCategory(category);
-        }
+        // Hard filter pool: same subject/category. Specialization is ranking-only.
+        List<Mentor> candidates = mentorRepository.findByExpertiseCategory(normalizedCategory);
 
-        List<MentorSearchItem> scored = new ArrayList<>(candidates.size());
+        List<MentorRelevanceRanker.ScoredMentor> scored = new ArrayList<>(candidates.size());
 
         for (Mentor mentor : candidates) {
             // Hide profiles that have not finished onboarding + submitted verification.
@@ -295,32 +301,100 @@ public class MentorServiceImpl implements MentorService {
                 continue;
             }
 
-            MentorAvailabilityRedisRepository.LiveAvailability live = availabilityByMentor.get(mentor.getId());
+            // Hard filter: learning mode (ONLINE / OFFLINE / BOTH).
+            if (!MentorRelevanceRanker.offersMode(mentor, matchMode)) {
+                continue;
+            }
 
             if (filterByPin) {
                 User u = mentor.getUser();
-                String mentorPin = normalizePinCode(u.getLocationPinCode());
+                String mentorPin = normalizePinCode(u == null ? null : u.getLocationPinCode());
                 if (!offlinePin.equals(mentorPin)) {
                     continue;
                 }
             }
 
-            scored.add(toSearchItem(mentor, live, null));
+            MentorAvailabilityRedisRepository.LiveAvailability live = availabilityByMentor.get(mentor.getId());
+            boolean available = live != null && live.available();
+            MentorRelevance relevance = MentorRelevanceRanker.evaluate(
+                    mentor, normalizedCategory, requestedSubcategory, requestedLevel);
+
+            scored.add(new MentorRelevanceRanker.ScoredMentor(
+                    mentor,
+                    relevance,
+                    available,
+                    mentor.getTotalSessions(),
+                    mentor.getRating(),
+                    mentor.getHourlyRate()
+            ));
         }
 
-        scored.sort(searchComparator());
+        // Tier ordering preserved across pages: sort fully, then slice.
+        scored.sort(MentorRelevanceRanker.comparator());
 
         long total = scored.size();
         int fromIndex = (page - 1) * pageSize;
         if (fromIndex >= scored.size()) {
+            logRecommendationBatch(
+                    normalizedCategory, matchMode, requestedLevel, requestedSubcategory, List.of(), total, page);
             return new MentorSearchResponse(List.of(), total, page, pageSize);
         }
         int toIndex = Math.min(fromIndex + pageSize, scored.size());
+        List<MentorRelevanceRanker.ScoredMentor> pageSlice = scored.subList(fromIndex, toIndex);
 
-        return new MentorSearchResponse(scored.subList(fromIndex, toIndex), total, page, pageSize);
+        List<MentorSearchItem> items = new ArrayList<>(pageSlice.size());
+        for (MentorRelevanceRanker.ScoredMentor row : pageSlice) {
+            MentorAvailabilityRedisRepository.LiveAvailability live = availabilityByMentor.get(row.mentor().getId());
+            items.add(toSearchItem(row.mentor(), live, null, row.relevance()));
+        }
+
+        logRecommendationBatch(
+                normalizedCategory, matchMode, requestedLevel, requestedSubcategory, items, total, page);
+
+        return new MentorSearchResponse(items, total, page, pageSize);
     }
 
-    private MentorSearchItem toSearchItem(Mentor mentor, MentorAvailabilityRedisRepository.LiveAvailability live, Double distanceMeters) {
+    private void logRecommendationBatch(
+            String category,
+            String matchMode,
+            String academicLevel,
+            String subcategory,
+            List<MentorSearchItem> items,
+            long total,
+            int page
+    ) {
+        for (MentorSearchItem item : items) {
+            log.info(
+                    "mentor.recommendation impression category={} mode={} academicLevel={} subcategory={} mentorId={} matchType={} page={} total={}",
+                    category,
+                    matchMode,
+                    academicLevel == null ? "" : academicLevel,
+                    subcategory == null ? "" : subcategory,
+                    item.mentorId(),
+                    item.matchType() == null ? "" : item.matchType(),
+                    page,
+                    total
+            );
+        }
+        if (items.isEmpty()) {
+            log.info(
+                    "mentor.recommendation empty category={} mode={} academicLevel={} subcategory={} page={} total={}",
+                    category,
+                    matchMode,
+                    academicLevel == null ? "" : academicLevel,
+                    subcategory == null ? "" : subcategory,
+                    page,
+                    total
+            );
+        }
+    }
+
+    private MentorSearchItem toSearchItem(
+            Mentor mentor,
+            MentorAvailabilityRedisRepository.LiveAvailability live,
+            Double distanceMeters,
+            MentorRelevance relevance
+    ) {
         List<ExpertiseRequest> expertise = mentor.getExpertise().stream()
                 .map(item -> new ExpertiseRequest(item.getCategory(), item.getSubcategory()))
                 .toList();
@@ -330,6 +404,16 @@ public class MentorServiceImpl implements MentorService {
         List<String> languages = List.copyOf(mentor.getLanguages());
         boolean hasShowcase = MentorTrack.isNonAcademicOnly(mentor)
                 && MentorTrack.isShowcasePubliclyVisible(mentor);
+
+        MatchType matchType = relevance == null ? null : relevance.matchType();
+        String matchReason = relevance == null ? null : relevance.matchReason();
+        List<String> levels = relevance == null
+                ? AcademicLevelSupport.toIds(AcademicLevelSupport.supportedLevels(mentor))
+                : AcademicLevelSupport.toIds(relevance.supportedLevels());
+        List<String> specs = relevance == null
+                ? List.of()
+                : List.copyOf(relevance.specializations());
+
         return new MentorSearchItem(
                 mentor.getId(),
                 displayNameForUser(u),
@@ -341,8 +425,18 @@ public class MentorServiceImpl implements MentorService {
                 available,
                 distanceMeters,
                 approximateLocationLabel(u),
-                hasShowcase
+                hasShowcase,
+                matchType == null ? null : matchType.name(),
+                matchReason,
+                mentor.getTeachingMode(),
+                levels,
+                specs,
+                mentor.getTotalSessions()
         );
+    }
+
+    private MentorSearchItem toSearchItem(Mentor mentor, MentorAvailabilityRedisRepository.LiveAvailability live, Double distanceMeters) {
+        return toSearchItem(mentor, live, distanceMeters, null);
     }
 
     private static String displayNameForUser(User user) {
@@ -368,22 +462,6 @@ public class MentorServiceImpl implements MentorService {
             return c;
         }
         return "Approximate area only — exact address after confirmation";
-    }
-
-    private Comparator<MentorSearchItem> searchComparator() {
-        return (a, b) -> {
-            BigDecimal ratingA = a.rating() == null ? BigDecimal.ZERO : a.rating();
-            BigDecimal ratingB = b.rating() == null ? BigDecimal.ZERO : b.rating();
-
-            int ratingCmp = ratingB.compareTo(ratingA); // desc
-            if (ratingCmp != 0) {
-                return ratingCmp;
-            }
-
-            BigDecimal priceA = a.hourlyRate() == null ? BigDecimal.ZERO : a.hourlyRate();
-            BigDecimal priceB = b.hourlyRate() == null ? BigDecimal.ZERO : b.hourlyRate();
-            return priceA.compareTo(priceB); // asc
-        };
     }
 
     @Override

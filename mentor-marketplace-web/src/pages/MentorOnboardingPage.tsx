@@ -366,7 +366,7 @@ function StepHeader({
             <ArrowLeft className="w-4 h-4 text-foreground" />
           </button>
           <div className="flex items-center gap-2 flex-1">
-            <Logo className="h-6 w-auto" />
+            <Logo className="h-11 w-auto" />
           </div>
           {!hidePills ? (
             <span className="text-xs text-muted-foreground font-medium">

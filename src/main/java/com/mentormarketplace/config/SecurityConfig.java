@@ -48,7 +48,9 @@ public class SecurityConfig {
                                 "/payments/**",
                                 "/payment/**",
                                 "/requests/**",
-                                "/learning-packages/**")
+                                "/learning-packages/**",
+                                "/notifications",
+                                "/notifications/**")
                         .authenticated()
                         .requestMatchers("/mentors/**").permitAll()
                         .anyRequest()

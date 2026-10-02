@@ -8,7 +8,7 @@ interface LogoProps {
  * Official mentimentor wordmark (transparent — no white plate):
  * navy pin + "ment", separate dotted "i", "mentor" in a lime pill.
  */
-export function Logo({ className = "h-8 w-auto", variant = "default" }: LogoProps) {
+export function Logo({ className = "h-12 w-auto", variant = "default" }: LogoProps) {
   const navy = variant === "white" ? "#FFFFFF" : "#101A5C";
   const lime = "#DFFF2F";
   const mentorText = "#101A5C";

@@ -122,6 +122,18 @@ app:
     from: ${MAIL_FROM:}
     learning-request-notify-to: ${MAIL_LEARNING_REQUEST_NOTIFY_TO:dubeyanmol228@gmail.com,vivekspeaks1010@gmail.com}
 
+  notification:
+    app-base-url: ${APP_BASE_URL:${APP_FRONTEND_BASE_URL:http://localhost:5173}}
+    from-name: ${MENTIMENTOR_FROM_NAME:MentiMentor}
+    support-email: ${MENTIMENTOR_SUPPORT_EMAIL:${MAIL_FROM:}}
+    support-url: ${MENTIMENTOR_SUPPORT_URL:}
+    privacy-url: ${MENTIMENTOR_PRIVACY_URL:}
+    terms-url: ${MENTIMENTOR_TERMS_URL:}
+    logo-url: ${MENTIMENTOR_LOGO_URL:}
+    email-reminders-when-calendar-connected: ${NOTIFICATION_EMAIL_REMINDERS_WHEN_CALENDAR_CONNECTED:false}
+    max-email-retries: ${NOTIFICATION_MAX_EMAIL_RETRIES:3}
+    reminder-poll-ms: ${NOTIFICATION_REMINDER_POLL_MS:60000}
+
   # Mentor introduction videos and future profile media (filesystem MVP).
   media:
     storage-path: ${MENTOR_MEDIA_STORAGE_PATH:data/mentor-media}

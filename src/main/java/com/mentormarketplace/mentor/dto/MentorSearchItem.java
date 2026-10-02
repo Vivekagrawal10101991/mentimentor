@@ -15,6 +15,46 @@ public record MentorSearchItem(
         boolean available,
         Double distanceMeters,
         String approximateLocation,
-        boolean hasShowcase
+        boolean hasShowcase,
+        String matchType,
+        String matchReason,
+        String teachingMode,
+        List<String> supportedAcademicLevels,
+        List<String> specializations,
+        int totalSessions
 ) {
+    /** Backward-compatible constructor for callers that do not supply relevance fields. */
+    public MentorSearchItem(
+            UUID mentorId,
+            String fullName,
+            String headline,
+            BigDecimal rating,
+            BigDecimal hourlyRate,
+            List<ExpertiseRequest> expertise,
+            List<String> languages,
+            boolean available,
+            Double distanceMeters,
+            String approximateLocation,
+            boolean hasShowcase
+    ) {
+        this(
+                mentorId,
+                fullName,
+                headline,
+                rating,
+                hourlyRate,
+                expertise,
+                languages,
+                available,
+                distanceMeters,
+                approximateLocation,
+                hasShowcase,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                0
+        );
+    }
 }

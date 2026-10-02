@@ -72,6 +72,20 @@ public interface BookingRepository extends JpaRepository<Booking, UUID>, JpaSpec
     long countCalendarSyncFailures();
 
     @Query("""
+            select distinct b from Booking b
+            left join fetch b.mentee
+            left join fetch b.mentor m
+            left join fetch m.user
+            where b.status = com.mentormarketplace.booking.model.BookingStatus.confirmed
+              and coalesce(b.scheduledTime, b.startTime) >= :fromTs
+              and coalesce(b.scheduledTime, b.startTime) < :toTs
+            """)
+    List<Booking> findConfirmedStartingBetween(
+            @Param("fromTs") Instant fromTs,
+            @Param("toTs") Instant toTs
+    );
+
+    @Query("""
             select b from Booking b
             left join fetch b.mentee
             left join fetch b.mentor m

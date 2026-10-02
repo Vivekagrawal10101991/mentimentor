@@ -85,7 +85,21 @@ class BookingContractMeetingLinkServiceTest {
                 sessionReportRepository,
                 userRepository,
                 bookableSlotService,
-                googleCalendarSyncService
+                googleCalendarSyncService,
+                org.mockito.Mockito.mock(com.mentormarketplace.notification.service.NotificationPort.class),
+                new com.mentormarketplace.notification.support.BookingNotificationVariables(
+                        new com.mentormarketplace.config.NotificationProperties(
+                                "https://mentimentor.com",
+                                "MentiMentor",
+                                "support@mentimentor.com",
+                                "",
+                                "",
+                                "",
+                                "",
+                                false,
+                                3
+                        )
+                )
         );
 
         bookingId = UUID.randomUUID();

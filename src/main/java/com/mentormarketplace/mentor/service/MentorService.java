@@ -23,8 +23,11 @@ public interface MentorService {
     void syncAvailabilityToDb();
 
     /**
-     * @param matchMode {@code online} — all mentors with matching expertise;
-     *     {@code offline} — mentors whose service-area PIN/postal code matches {@code pinCode} (normalized).
+     * Hard filters: learning {@code matchMode} + subject {@code category} (+ offline PIN when present).
+     * {@code subcategory} and {@code academicLevel} are ranking signals, not eligibility filters.
+     *
+     * @param matchMode {@code online} / {@code offline} — teaching-mode eligibility
+     * @param academicLevel optional grade id (e.g. {@code class-9-10}) for academic ranking
      */
     MentorSearchResponse searchMentors(
             String category,
@@ -32,6 +35,7 @@ public interface MentorService {
             Double radiusKm,
             String pinCode,
             String matchMode,
+            String academicLevel,
             int page,
             int pageSize
     );

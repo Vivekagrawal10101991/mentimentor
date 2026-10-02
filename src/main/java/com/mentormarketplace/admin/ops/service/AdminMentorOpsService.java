@@ -29,6 +29,10 @@ import com.mentormarketplace.mentor.assessment.service.AssessmentIntegrityServic
 import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.mentor.model.MentorTestStatus;
 import com.mentormarketplace.mentor.repository.MentorRepository;
+import com.mentormarketplace.notification.NotificationEventType;
+import com.mentormarketplace.notification.NotificationRelatedEntityType;
+import com.mentormarketplace.notification.dto.NotificationDispatchRequest;
+import com.mentormarketplace.notification.service.NotificationPort;
 import com.mentormarketplace.user.model.AccountStatus;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
@@ -55,6 +59,7 @@ public class AdminMentorOpsService {
     private final MentorGoogleCalendarConnectionRepository calendarConnectionRepository;
     private final Optional<AssessmentIntegrityService> assessmentIntegrityService;
     private final AdminAuditService adminAuditService;
+    private final NotificationPort notificationService;
 
     public AdminMentorOpsService(
             MentorRepository mentorRepository,
@@ -63,7 +68,8 @@ public class AdminMentorOpsService {
             PaymentRepository paymentRepository,
             MentorGoogleCalendarConnectionRepository calendarConnectionRepository,
             Optional<AssessmentIntegrityService> assessmentIntegrityService,
-            AdminAuditService adminAuditService
+            AdminAuditService adminAuditService,
+            NotificationPort notificationService
     ) {
         this.mentorRepository = mentorRepository;
         this.userRepository = userRepository;
@@ -74,6 +80,7 @@ public class AdminMentorOpsService {
                 ? assessmentIntegrityService
                 : Optional.empty();
         this.adminAuditService = adminAuditService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -287,6 +294,18 @@ public class AdminMentorOpsService {
                 note.trim(),
                 ip
         );
+        try {
+            if (mentor.getUser() != null) {
+                notificationService.notify(NotificationDispatchRequest.builder(NotificationEventType.MENTOR_INFO_REQUIRED)
+                        .recipients(mentor.getUser().getId())
+                        .related(NotificationRelatedEntityType.MENTOR, mentor.getId())
+                        .actionPath("/mentor-onboarding")
+                        .var("infoRequestNote", note.trim())
+                        .build());
+            }
+        } catch (Exception ignored) {
+            // never block admin ops
+        }
     }
 
     private MentorListItemDto toListItem(Mentor mentor) {

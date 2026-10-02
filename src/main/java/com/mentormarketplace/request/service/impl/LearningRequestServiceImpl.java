@@ -2,7 +2,6 @@ package com.mentormarketplace.request.service.impl;
 
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.mentor.model.Mentor;
-import com.mentormarketplace.mentor.model.MentorExpertise;
 import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.request.dto.CreateLearningRequestRequest;
 import com.mentormarketplace.request.dto.LearningRequestResponse;
@@ -10,6 +9,10 @@ import com.mentormarketplace.request.model.LearningRequest;
 import com.mentormarketplace.request.repository.LearningRequestRepository;
 import com.mentormarketplace.request.service.LearningRequestService;
 import com.mentormarketplace.notification.LearningRequestNotifier;
+import com.mentormarketplace.notification.NotificationEventType;
+import com.mentormarketplace.notification.NotificationRelatedEntityType;
+import com.mentormarketplace.notification.dto.NotificationDispatchRequest;
+import com.mentormarketplace.notification.service.NotificationPort;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
 import java.time.Duration;
@@ -32,17 +35,20 @@ public class LearningRequestServiceImpl implements LearningRequestService {
     private final MentorRepository mentorRepository;
     private final LearningRequestRepository learningRequestRepository;
     private final LearningRequestNotifier learningRequestNotifier;
+    private final NotificationPort notificationService;
 
     public LearningRequestServiceImpl(
             UserRepository userRepository,
             MentorRepository mentorRepository,
             LearningRequestRepository learningRequestRepository,
-            LearningRequestNotifier learningRequestNotifier
+            LearningRequestNotifier learningRequestNotifier,
+            NotificationPort notificationService
     ) {
         this.userRepository = userRepository;
         this.mentorRepository = mentorRepository;
         this.learningRequestRepository = learningRequestRepository;
         this.learningRequestNotifier = learningRequestNotifier;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -77,11 +83,38 @@ public class LearningRequestServiceImpl implements LearningRequestService {
         row.setOtherDescription(request.otherDescription());
         row.setStatus(STATUS_PENDING);
         LearningRequest saved = learningRequestRepository.save(row);
-        learningRequestNotifier.notifyNewLearningRequest(user, saved);
+        try {
+            learningRequestNotifier.notifyNewLearningRequest(user, saved);
+        } catch (Exception ignored) {
+            // Never fail create because admin notification failed.
+        }
+        try {
+            notificationService.notify(NotificationDispatchRequest.builder(NotificationEventType.LEARNING_REQUEST_CREATED)
+                    .recipients(user.getId())
+                    .related(NotificationRelatedEntityType.LEARNING_REQUEST, saved.getId())
+                    .actionPath("/dashboard?mode=learn")
+                    .var("subject", blank(saved.getSubcategory(), saved.getCategory()))
+                    .var("sessionMode", blank(saved.getMode(), "online"))
+                    .var("headline", "Learning request received")
+                    .var("body", "We'll notify you when mentors respond.")
+                    .build());
+        } catch (Exception ignored) {
+            // Never fail create because mentee notification failed.
+        }
         String note = "non-academic".equals(track)
                 ? "Matched by skill category, goals, experience level, preferences and mentor expertise"
                 : "Matched by subject, location preference, availability and capability rating";
         return toResponse(saved, note);
+    }
+
+    private static String blank(String primary, String fallback) {
+        if (primary != null && !primary.isBlank()) {
+            return primary.trim();
+        }
+        if (fallback != null && !fallback.isBlank()) {
+            return fallback.trim();
+        }
+        return "your topic";
     }
 
     @Override
@@ -233,43 +266,13 @@ public class LearningRequestServiceImpl implements LearningRequestService {
         if (mentor.getExpertise() == null || mentor.getExpertise().isEmpty()) {
             return false;
         }
-        List<String> skillTargets = new ArrayList<>();
-        if (request.getSubcategory() != null && !request.getSubcategory().isBlank()) {
-            skillTargets.add(request.getSubcategory());
+        if (request.getCategory() == null || request.getCategory().isBlank()) {
+            return false;
         }
-        skillTargets.addAll(splitCsv(request.getAdditionalSkills()));
-
-        boolean nonAcademic = "non-academic".equalsIgnoreCase(
-                request.getRequestTrack() == null ? "" : request.getRequestTrack());
-
-        return mentor.getExpertise().stream().anyMatch(e -> {
-            if (e == null || e.getCategory() == null) {
-                return false;
-            }
-            if (!e.getCategory().equalsIgnoreCase(request.getCategory())) {
-                return false;
-            }
-            // Non-academic: category match is enough when skills overlap loosely.
-            if (nonAcademic) {
-                if (e.getSubcategory() == null || skillTargets.isEmpty()) {
-                    return true;
-                }
-                String mentorSub = e.getSubcategory().trim();
-                return skillTargets.stream()
-                        .anyMatch(t -> mentorSub.equalsIgnoreCase(t.trim())
-                                || mentorSub.toLowerCase().contains(t.trim().toLowerCase())
-                                || t.trim().toLowerCase().contains(mentorSub.toLowerCase()));
-            }
-            return matchesExpertise(e, request.getCategory(), request.getSubcategory());
-        });
-    }
-
-    private static boolean matchesExpertise(MentorExpertise expertise, String category, String subcategory) {
-        return expertise != null
-                && expertise.getCategory() != null
-                && expertise.getSubcategory() != null
-                && expertise.getCategory().equalsIgnoreCase(category)
-                && expertise.getSubcategory().equalsIgnoreCase(subcategory);
+        return mentor.getExpertise().stream().anyMatch(e ->
+                e != null
+                        && e.getCategory() != null
+                        && e.getCategory().equalsIgnoreCase(request.getCategory()));
     }
 
     private static void validateNonAcademicCreate(CreateLearningRequestRequest request) {

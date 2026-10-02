@@ -118,6 +118,18 @@ function mapSearchItem(raw: Record<string, unknown>): MentorSearchItem {
         : undefined,
     location,
     hasShowcase: Boolean(raw.hasShowcase),
+    matchType:
+      typeof raw.matchType === "string" ? raw.matchType : null,
+    matchReason:
+      typeof raw.matchReason === "string" ? raw.matchReason : null,
+    teachingMode:
+      typeof raw.teachingMode === "string" ? raw.teachingMode : null,
+    supportedAcademicLevels: Array.isArray(raw.supportedAcademicLevels)
+      ? raw.supportedAcademicLevels.map(String)
+      : [],
+    specializations: Array.isArray(raw.specializations)
+      ? raw.specializations.map(String)
+      : [],
   };
 }
 

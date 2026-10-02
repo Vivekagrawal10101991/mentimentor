@@ -179,7 +179,7 @@ export function AuthPage({
       />
       <div className="relative">
         <Link to="/">
-          <Logo className="h-8 w-auto" variant="white" />
+          <Logo className="h-14 w-auto" variant="white" />
         </Link>
       </div>
       <div className="relative max-w-md space-y-6">
@@ -389,7 +389,7 @@ export function AuthPage({
         <div className="flex flex-col">
           <div className="flex items-center justify-between border-b border-black/8 px-6 py-4 lg:hidden">
             <Link to="/">
-              <Logo className="h-7 w-auto" />
+              <Logo className="h-12 w-auto" />
             </Link>
             <Link
               to="/"
@@ -508,7 +508,7 @@ export function AuthPage({
       <div className="flex flex-col">
         <div className="flex items-center justify-between border-b border-black/8 px-6 py-4 lg:hidden">
           <Link to="/">
-            <Logo className="h-7 w-auto" />
+            <Logo className="h-12 w-auto" />
           </Link>
           <Link
             to="/"

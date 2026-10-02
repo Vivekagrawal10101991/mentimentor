@@ -15,6 +15,10 @@ import com.mentormarketplace.mentor.model.Mentor;
 import com.mentormarketplace.mentor.model.MentorIdentityDocumentKind;
 import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.mentor.service.MentorIdentityDocumentService;
+import com.mentormarketplace.notification.NotificationEventType;
+import com.mentormarketplace.notification.NotificationRelatedEntityType;
+import com.mentormarketplace.notification.dto.NotificationDispatchRequest;
+import com.mentormarketplace.notification.service.NotificationPort;
 import com.mentormarketplace.parent.model.ParentDetails;
 import com.mentormarketplace.parent.repository.ParentDetailsRepository;
 import com.mentormarketplace.user.model.User;
@@ -38,6 +42,7 @@ public class AdminKycServiceImpl implements AdminKycService {
     private final MentorIdentityDocumentService mentorIdentityDocumentService;
     private final AdminAuditService adminAuditService;
     private final AdminActorResolver adminActorResolver;
+    private final NotificationPort notificationService;
 
     public AdminKycServiceImpl(
             ParentDetailsRepository parentDetailsRepository,
@@ -45,7 +50,8 @@ public class AdminKycServiceImpl implements AdminKycService {
             MentorRepository mentorRepository,
             MentorIdentityDocumentService mentorIdentityDocumentService,
             AdminAuditService adminAuditService,
-            AdminActorResolver adminActorResolver
+            AdminActorResolver adminActorResolver,
+            NotificationPort notificationService
     ) {
         this.parentDetailsRepository = parentDetailsRepository;
         this.userRepository = userRepository;
@@ -53,6 +59,7 @@ public class AdminKycServiceImpl implements AdminKycService {
         this.mentorIdentityDocumentService = mentorIdentityDocumentService;
         this.adminAuditService = adminAuditService;
         this.adminActorResolver = adminActorResolver;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -150,6 +157,7 @@ public class AdminKycServiceImpl implements AdminKycService {
         mentorRepository.save(mentor);
         audit("MENTOR_APPROVED", "MENTOR", mentorId.toString(),
                 "UNDER_REVIEW", "VERIFIED", null);
+        notifyMentor(mentor, NotificationEventType.MENTOR_APPROVED, null, null);
     }
 
     @Override
@@ -169,6 +177,35 @@ public class AdminKycServiceImpl implements AdminKycService {
         mentorRepository.save(mentor);
         audit("MENTOR_REJECTED", "MENTOR", mentorId.toString(),
                 "UNDER_REVIEW", "REJECTED", reason);
+        notifyMentor(mentor, NotificationEventType.MENTOR_REJECTED, reason, null);
+    }
+
+    private void notifyMentor(
+            Mentor mentor,
+            NotificationEventType event,
+            String rejectionReason,
+            String infoNote
+    ) {
+        try {
+            if (mentor.getUser() == null) {
+                return;
+            }
+            var builder = NotificationDispatchRequest.builder(event)
+                    .recipients(mentor.getUser().getId())
+                    .related(NotificationRelatedEntityType.MENTOR, mentor.getId())
+                    .actionPath("/dashboard?mode=teach");
+            if (rejectionReason != null && !rejectionReason.isBlank()) {
+                builder.var("rejectionReason", rejectionReason.trim());
+            } else {
+                builder.var("rejectionReason", "Please review your profile details and try again.");
+            }
+            if (infoNote != null && !infoNote.isBlank()) {
+                builder.var("infoRequestNote", infoNote.trim());
+            }
+            notificationService.notify(builder.build());
+        } catch (Exception ignored) {
+            // never block KYC
+        }
     }
 
     @Override

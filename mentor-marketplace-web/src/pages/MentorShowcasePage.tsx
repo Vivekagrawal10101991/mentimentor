@@ -162,7 +162,7 @@ export function MentorShowcasePage() {
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
-          <Logo className="h-6 w-auto" />
+          <Logo className="h-11 w-auto" />
           <span className="ml-auto text-xs font-medium text-stone-500">Intro & work</span>
         </div>
       </header>

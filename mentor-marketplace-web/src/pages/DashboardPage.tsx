@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
 import { MentorGoogleCalendarPanel } from "@/components/MentorGoogleCalendarPanel";
+import { NotificationBell } from "@/components/NotificationBell";
 import { normalizeApiError } from "@/lib/apiError";
 import { clearFindMentorPrefs, saveFindMentorPrefs, setRematchRequestId } from "@/lib/findMentorPrefs";
 import { prefsFromExistingRequest } from "@/lib/prefsFromExistingRequest";
@@ -291,19 +292,22 @@ export function DashboardPage() {
     <div className="min-h-screen bg-slate-50 pb-24">
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
         <div className="px-4 py-4">
-          <div className="mb-4">
-            <h1 className="text-2xl font-bold text-[#101A5C]">
-              {activeTab === "sessions"
-                ? "Sessions"
-                : currentMode === "learn"
-                  ? "Learn"
-                  : "Teach"}
-            </h1>
-            <p className="text-sm text-slate-600">
-              {activeTab === "sessions"
-                ? "Upcoming and completed classes"
-                : "Welcome back!"}
-            </p>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-[#101A5C]">
+                {activeTab === "sessions"
+                  ? "Sessions"
+                  : currentMode === "learn"
+                    ? "Learn"
+                    : "Teach"}
+              </h1>
+              <p className="text-sm text-slate-600">
+                {activeTab === "sessions"
+                  ? "Upcoming and completed classes"
+                  : "Welcome back!"}
+              </p>
+            </div>
+            <NotificationBell />
           </div>
 
           {activeTab === "home" ? (

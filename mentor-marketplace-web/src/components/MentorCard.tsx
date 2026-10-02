@@ -33,6 +33,17 @@ export function MentorCard({ mentor }: MentorCardProps) {
   const ratingLabel = Number.isFinite(rating) ? rating.toFixed(1) : "—";
   const initials = initialsFromName(mentor.fullName);
   const showShowcase = Boolean(mentor.hasShowcase);
+  const specializationLine =
+    mentor.specializations && mentor.specializations.length > 0
+      ? mentor.specializations.join(" · ")
+      : mentor.expertise
+          ?.map((e) => e.subcategoryName || e.subcategoryId)
+          .filter(Boolean)
+          .join(" · ");
+  const levelLine =
+    mentor.supportedAcademicLevels && mentor.supportedAcademicLevels.length > 0
+      ? mentor.supportedAcademicLevels.join(" · ")
+      : null;
 
   return (
     <article className="group card-surface-interactive flex flex-col p-5 sm:p-6">
@@ -54,6 +65,21 @@ export function MentorCard({ mentor }: MentorCardProps) {
                   {mentor.headline}
                 </p>
               ) : null}
+              {specializationLine ? (
+                <p className="mt-1 line-clamp-2 text-sm text-slate-500">
+                  {specializationLine}
+                </p>
+              ) : null}
+              {levelLine ? (
+                <p className="mt-0.5 text-xs font-medium text-slate-500">
+                  Levels: {levelLine}
+                </p>
+              ) : null}
+              {mentor.matchReason ? (
+                <p className="mt-1 text-xs font-medium text-primary-700">
+                  {mentor.matchReason}
+                </p>
+              ) : null}
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5">
               <Link
@@ -67,7 +93,7 @@ export function MentorCard({ mentor }: MentorCardProps) {
                   to={`/mentors/${mentor.mentorId}/showcase`}
                   className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
                 >
-                  View intro & work →
+                  See intro & work →
                 </Link>
               ) : null}
             </div>

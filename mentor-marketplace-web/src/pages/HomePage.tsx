@@ -124,8 +124,8 @@ export function HomePage() {
 
       {/* ───── NAVBAR ───── */}
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-sm border-b border-black/8">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link to="/" className="shrink-0"><Logo className="h-8 w-auto" /></Link>
+        <div className="max-w-7xl mx-auto px-6 h-[4.5rem] flex items-center justify-between">
+          <Link to="/" className="shrink-0"><Logo className="h-12 w-auto" /></Link>
           <div className="hidden lg:flex items-center gap-8">
             {navLinks.map((link) =>
               link.findMentor ? (
@@ -742,7 +742,7 @@ export function HomePage() {
       <footer className="bg-[#101A5C] py-12 border-t border-white/8">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-            <Logo className="h-7 w-auto" variant="white" />
+            <Logo className="h-12 w-auto" variant="white" />
             <div className="flex flex-wrap justify-center gap-6 text-sm text-white/50">
               <span className="hover:text-white transition-colors">Privacy Policy</span>
               <span className="hover:text-white transition-colors">Terms of Service</span>

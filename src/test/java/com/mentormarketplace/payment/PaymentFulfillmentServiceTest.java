@@ -34,18 +34,34 @@ class PaymentFulfillmentServiceTest {
     @Mock LearningPackageService learningPackageService;
     @Mock com.mentormarketplace.booking.repository.BookingRepository bookingRepository;
     @Mock com.mentormarketplace.calendar.service.GoogleCalendarSyncPort googleCalendarSyncService;
+    @Mock com.mentormarketplace.notification.service.NotificationPort notificationService;
 
     PaymentFulfillmentService service;
 
     @BeforeEach
     void setUp() {
+        var bookingVars = new com.mentormarketplace.notification.support.BookingNotificationVariables(
+                new com.mentormarketplace.config.NotificationProperties(
+                        "https://mentimentor.com",
+                        "MentiMentor",
+                        "support@mentimentor.com",
+                        "",
+                        "",
+                        "",
+                        "",
+                        false,
+                        3
+                )
+        );
         service = new PaymentFulfillmentService(
                 paymentRepository,
                 mentorRepository,
                 paymentTransactionRepository,
                 learningPackageService,
                 bookingRepository,
-                googleCalendarSyncService
+                googleCalendarSyncService,
+                notificationService,
+                bookingVars
         );
     }
 

@@ -56,15 +56,17 @@ public class MentorController {
     @GetMapping("/search")
     public ResponseEntity<MentorSearchResponse> searchMentors(
             @RequestParam String category,
-            @RequestParam String subcategory,
+            @RequestParam(required = false) String subcategory,
             @RequestParam(required = false) Double radiusKm,
             @RequestParam(required = false) String pinCode,
             @RequestParam(defaultValue = "online") String matchMode,
+            @RequestParam(required = false) String academicLevel,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize
     ) {
         return ResponseEntity.ok(
-                mentorService.searchMentors(category, subcategory, radiusKm, pinCode, matchMode, page, pageSize)
+                mentorService.searchMentors(
+                        category, subcategory, radiusKm, pinCode, matchMode, academicLevel, page, pageSize)
         );
     }
 }

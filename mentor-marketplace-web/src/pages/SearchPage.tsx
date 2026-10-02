@@ -448,7 +448,8 @@ export function SearchPage() {
         filteredMentors.length === 0 &&
         mentors.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
-            No mentors match this topic yet. Try another category or check back soon.
+            No mentors are currently available for this category and mode. Try switching
+            online/offline, pick a related subject, or check back soon.
           </div>
         ) : null}
       </div>
