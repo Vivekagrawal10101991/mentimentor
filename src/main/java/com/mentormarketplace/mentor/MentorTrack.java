@@ -94,9 +94,13 @@ public final class MentorTrack {
     }
 
     /**
-     * Public marketplace visibility (search, showcase, intro media) only after
-     * onboarding is complete and identity verification has been submitted
-     * (UNDER_REVIEW or VERIFIED). Profiles still in PENDING are not public.
+     * Public marketplace visibility (search, showcase, intro media) after identity
+     * verification has been submitted ({@code UNDER_REVIEW} or {@code VERIFIED}).
+     *
+     * <p>Non-academic mentors must also finish onboarding ({@code COMPLETED}).
+     * Academic mentors may defer knowledge/pedagogy assessments and stay
+     * {@code IN_PROGRESS} after submit — they are still listed so find-mentor
+     * academics shows real mentors instead of placeholders.
      */
     public static boolean isShowcasePubliclyVisible(Mentor mentor) {
         if (mentor == null) {
@@ -104,9 +108,15 @@ public final class MentorTrack {
         }
         String onboarding = mentor.getOnboardingStatus() == null ? "" : mentor.getOnboardingStatus();
         String verification = mentor.getVerificationStatus() == null ? "" : mentor.getVerificationStatus();
-        boolean onboarded = "COMPLETED".equalsIgnoreCase(onboarding);
         boolean reviewed = "UNDER_REVIEW".equalsIgnoreCase(verification)
                 || "VERIFIED".equalsIgnoreCase(verification);
-        return onboarded && reviewed;
+        if (!reviewed) {
+            return false;
+        }
+        if ("COMPLETED".equalsIgnoreCase(onboarding)) {
+            return true;
+        }
+        // Academic submit-with-deferred-assessments path.
+        return "IN_PROGRESS".equalsIgnoreCase(onboarding) && !isNonAcademicOnly(mentor);
     }
 }

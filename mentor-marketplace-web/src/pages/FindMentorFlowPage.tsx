@@ -32,7 +32,7 @@ import {
   ACADEMIC_FIELDS,
   EXAM_OPTIONS,
   GRADE_OPTIONS,
-  type DummyMentor,
+  type MatchedMentor,
 } from "@/constants/findMentorOptions";
 import {
   getNonAcademicCategory,
@@ -143,10 +143,10 @@ function MentorMatchCard({
   rematch,
   track,
 }: {
-  mentor: DummyMentor;
+  mentor: MatchedMentor;
   signedIn: boolean;
   busy: boolean;
-  onStart: (mentor: DummyMentor) => void;
+  onStart: (mentor: MatchedMentor) => void;
   showcaseLink?: string | null;
   rematch?: boolean;
   track?: FindMentorTrack | null;
@@ -273,7 +273,7 @@ function MentorMatchCard({
   );
 }
 
-function searchItemToDummy(item: MentorSearchItem): DummyMentor {
+function searchItemToMatched(item: MentorSearchItem): MatchedMentor {
   const pkg =
     item.pricingPackages?.find((p) => p.isActive) ?? item.pricingPackages?.[0];
   const rate = pkg?.priceAmount ? Math.round(pkg.priceAmount / 100) : 400;
@@ -332,7 +332,7 @@ export function FindMentorFlowPage() {
     null
   );
   const [startError, setStartError] = useState<string | null>(null);
-  const [liveMentors, setLiveMentors] = useState<DummyMentor[]>([]);
+  const [liveMentors, setLiveMentors] = useState<MatchedMentor[]>([]);
   const [matchesLoading, setMatchesLoading] = useState(false);
   const [matchesError, setMatchesError] = useState<string | null>(null);
 
@@ -408,7 +408,7 @@ export function FindMentorFlowPage() {
         });
         if (cancelled) return;
         const normalized = normalizeMentorSearchResponse(data);
-        setLiveMentors(normalized.data.map(searchItemToDummy));
+        setLiveMentors(normalized.data.map(searchItemToMatched));
       } catch (err) {
         if (!cancelled) {
           setMatchesError(normalizeApiError(err));
@@ -524,13 +524,13 @@ export function FindMentorFlowPage() {
     goTo("matches");
   }
 
-  function mentorProfilePath(mentor: Pick<DummyMentor, "id" | "showcase">) {
+  function mentorProfilePath(mentor: Pick<MatchedMentor, "id" | "showcase">) {
     return mentor.showcase
       ? `/mentors/${mentor.id}/showcase`
       : `/mentors/${mentor.id}/book`;
   }
 
-  async function handleStartLearning(mentor: DummyMentor) {
+  async function handleStartLearning(mentor: MatchedMentor) {
     if (!signedIn) {
       navigateRequiringAuth(navigate, FIND_MENTOR_MATCHES_PATH, {
         authPath: "/signup",
