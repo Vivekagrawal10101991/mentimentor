@@ -18,7 +18,9 @@ Spring Boot backend scaffold for a mentor marketplace platform.
 
 ## Run the whole site locally
 
-Needs only Docker Desktop. The first start takes several minutes.
+**In the browser, nothing to install:** on GitHub, choose **Code > Codespaces > Create codespace on main**. The site builds and opens by itself; if it does not, open the **Ports** tab and click the globe next to 5173. Stop the codespace when finished, because running time counts against your GitHub allowance.
+
+**On your computer** (needs Docker Desktop). The first start takes several minutes.
 
 ```bash
 docker compose -f docker-compose.local.yml up --build

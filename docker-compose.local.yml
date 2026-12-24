@@ -1,8 +1,8 @@
-# The whole site on your own computer. Needs only Docker.
+# The whole site as a private test copy, on your computer (needs Docker) or in GitHub Codespaces.
 #   docker compose -f docker-compose.local.yml up --build
 # Site: http://localhost:5173    Admin: http://localhost:5173/admin/login
 #
-# For testing only. It is reachable only from this computer, keeps its own database, and
+# For testing only. It is not public, keeps its own database, and
 # ignores .env: no real payments, emails or SMS. Login codes appear in the backend log.
 name: mentimentor-local
 
@@ -10,18 +10,16 @@ services:
   frontend:
     build:
       context: ./mentor-marketplace-web
-      args:
-        VITE_API_BASE_URL: http://localhost:8080
     ports:
       - "127.0.0.1:5173:80"
+    volumes:
+      - ./deploy/nginx/local.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       backend:
         condition: service_healthy
 
   backend:
     build: .
-    ports:
-      - "127.0.0.1:8080:8080"
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/mentor_db
       DB_PASSWORD: local-only

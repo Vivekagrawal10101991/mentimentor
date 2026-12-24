@@ -1,0 +1,10 @@
+{
+  "name": "Mentimentor (test copy)",
+  "image": "mcr.microsoft.com/devcontainers/universal:linux",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "Mentimentor website", "onAutoForward": "openBrowser" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postAttachCommand": "docker compose -f docker-compose.local.yml up --build"
+}
