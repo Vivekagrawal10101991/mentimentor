@@ -1,0 +1,62 @@
+# The whole site on your own computer. Needs only Docker.
+#   docker compose -f docker-compose.local.yml up --build
+# Site: http://localhost:5173    Admin: http://localhost:5173/admin/login
+#
+# For testing only. It is reachable only from this computer, keeps its own database, and
+# ignores .env: no real payments, emails or SMS. Login codes appear in the backend log.
+name: mentimentor-local
+
+services:
+  frontend:
+    build:
+      context: ./mentor-marketplace-web
+      args:
+        VITE_API_BASE_URL: http://localhost:8080
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/mentor_db
+      DB_PASSWORD: local-only
+      REDIS_HOST: redis
+      JWT_SECRET: local-only-not-for-any-server
+      OTP_LOG_CODE: "true"
+      MAIL_ENABLED: "false"
+      CASHFREE_ENABLED: "false"
+      PAYMENT_MOCK_CONFIRM_ENABLED: "true"
+      ADMIN_PORTAL_SUPER_USERNAME: localadmin
+      ADMIN_PORTAL_SUPER_PASSWORD: localadmin123
+      MENTOR_MEDIA_STORAGE_PATH: /data/mentor-media
+    volumes:
+      - media:/data/mentor-media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mentor_db
+      POSTGRES_PASSWORD: local-only
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "mentor_db"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  db:
+  media:

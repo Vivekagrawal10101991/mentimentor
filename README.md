@@ -16,7 +16,21 @@ Spring Boot backend scaffold for a mentor marketplace platform.
 - Global REST exception handling
 - Centralized logging configuration
 
-## Run Locally
+## Run the whole site locally
+
+Needs only Docker Desktop. The first start takes several minutes.
+
+```bash
+docker compose -f docker-compose.local.yml up --build
+```
+
+- Site: http://localhost:5173
+- Admin: http://localhost:5173/admin/login (`localadmin` / `localadmin123`)
+- Log in with any made-up phone number. The code appears in the terminal on the line containing `OTP (dev log)`.
+
+Payments are simulated, and no emails or SMS are sent. Stop with Ctrl+C. To erase the local data as well, run `docker compose -f docker-compose.local.yml down -v`.
+
+## Run the parts separately (for development)
 
 1. Set environment variables as needed (see `.env.example`):
    - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
