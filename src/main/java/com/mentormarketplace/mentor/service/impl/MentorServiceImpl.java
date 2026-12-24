@@ -1,5 +1,6 @@
 package com.mentormarketplace.mentor.service.impl;
 
+import com.mentormarketplace.auth.CallerAccess;
 import com.mentormarketplace.common.exception.BadRequestException;
 import com.mentormarketplace.common.exception.ResourceNotFoundException;
 import com.mentormarketplace.mentor.MentorTrack;
@@ -137,9 +138,9 @@ public class MentorServiceImpl implements MentorService {
     }
 
     @Override
-    public MentorAvailabilityResponse updateAvailability(MentorAvailabilityRequest request) {
-        mentorRepository.findById(request.mentorId())
-                .orElseThrow(() -> new ResourceNotFoundException("Mentor not found: " + request.mentorId()));
+    public MentorAvailabilityResponse updateAvailability(MentorAvailabilityRequest request, UUID callerUserId) {
+        UUID callerMentorId = mentorRepository.findByUserId(callerUserId).map(Mentor::getId).orElse(null);
+        CallerAccess.requireOwner(callerMentorId, request.mentorId());
 
         validateLocationInput(request.lat(), request.lng());
 

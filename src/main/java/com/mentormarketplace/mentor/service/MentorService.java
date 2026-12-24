@@ -16,7 +16,7 @@ public interface MentorService {
 
     MentorDetailEnvelope getMentorById(UUID id);
 
-    MentorAvailabilityResponse updateAvailability(MentorAvailabilityRequest request);
+    MentorAvailabilityResponse updateAvailability(MentorAvailabilityRequest request, UUID callerUserId);
 
     List<MentorAvailabilityResponse> getAvailableMentors();
 

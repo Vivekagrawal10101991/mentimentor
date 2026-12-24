@@ -1,5 +1,6 @@
 package com.mentormarketplace.mentor.controller;
 
+import com.mentormarketplace.auth.CallerAccess;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityRequest;
 import com.mentormarketplace.mentor.availability.dto.MentorAvailabilityResponse;
 import com.mentormarketplace.mentor.dto.CreateMentorProfileRequest;
@@ -11,6 +12,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,16 +33,19 @@ public class MentorController {
 
     @PostMapping("/profile")
     public ResponseEntity<MentorProfileResponse> createMentorProfile(
-            @Valid @RequestBody CreateMentorProfileRequest request
+            @Valid @RequestBody CreateMentorProfileRequest request,
+            @AuthenticationPrincipal UUID callerUserId
     ) {
+        CallerAccess.requireOwner(request.userId(), callerUserId);
         return ResponseEntity.ok(mentorService.createOrUpdateProfile(request));
     }
 
     @PostMapping("/availability")
     public ResponseEntity<MentorAvailabilityResponse> updateAvailability(
-            @Valid @RequestBody MentorAvailabilityRequest request
+            @Valid @RequestBody MentorAvailabilityRequest request,
+            @AuthenticationPrincipal UUID callerUserId
     ) {
-        return ResponseEntity.ok(mentorService.updateAvailability(request));
+        return ResponseEntity.ok(mentorService.updateAvailability(request, callerUserId));
     }
 
     @GetMapping("/available")

@@ -39,6 +39,8 @@ app:
   payment:
     # Single source of default platform commission (15%). Packages may override via LEARNING_PACKAGE_COMMISSION_PERCENT.
     platform-fee-percent: ${DEFAULT_PLATFORM_COMMISSION_PERCENT:${PLATFORM_FEE_PERCENT:15.0}}
+    # Local testing only: accept payments without Cashfree. Never enable on a public server.
+    mock-confirm-enabled: ${PAYMENT_MOCK_CONFIRM_ENABLED:false}
 
   cashfree:
     enabled: ${CASHFREE_ENABLED:true}

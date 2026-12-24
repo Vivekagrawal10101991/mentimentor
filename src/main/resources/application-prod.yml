@@ -15,6 +15,11 @@ spring:
       hibernate:
         format_sql: false
 
+app:
+  payment:
+    # Fixed off in production, whatever the environment says.
+    mock-confirm-enabled: false
+
 logging:
   level:
     root: INFO

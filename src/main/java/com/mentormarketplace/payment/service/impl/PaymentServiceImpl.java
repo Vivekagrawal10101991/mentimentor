@@ -1,5 +1,6 @@
 package com.mentormarketplace.payment.service.impl;
 
+import com.mentormarketplace.auth.CallerAccess;
 import com.mentormarketplace.booking.model.Booking;
 import com.mentormarketplace.booking.model.BookingStatus;
 import com.mentormarketplace.booking.model.Payment;
@@ -23,6 +24,7 @@ import com.mentormarketplace.payment.service.PaymentFulfillmentService;
 import com.mentormarketplace.payment.service.PaymentService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,9 +56,10 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentInitiateResponse initiatePayment(PaymentInitiateRequest request) {
+    public PaymentInitiateResponse initiatePayment(PaymentInitiateRequest request, UUID callerUserId) {
         Booking booking = bookingRepository.findById(request.bookingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + request.bookingId()));
+        CallerAccess.requireOwner(booking.getMentee().getId(), callerUserId);
 
         if (booking.isPackageRedemption()) {
             throw new BadRequestException("Package-redeemed sessions do not require a separate payment");
@@ -98,7 +101,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional
-    public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request) {
+    public PaymentConfirmResponse confirmPayment(PaymentConfirmRequest request, UUID callerUserId) {
         // When Cashfree is live, client-side confirm is disabled — use verify/webhook.
         if (cashfreeProperties.isConfigured()) {
             throw new BadRequestException(
@@ -106,9 +109,14 @@ public class PaymentServiceImpl implements PaymentService {
                             + "Complete checkout and call /payments/{id}/verify, or wait for the webhook."
             );
         }
+        // Without Cashfree nothing proves money moved, so this must be switched on deliberately.
+        if (!paymentProperties.mockConfirmEnabled()) {
+            throw new BadRequestException("Online payment is currently unavailable. Please try again later.");
+        }
 
         Payment payment = paymentRepository.findById(request.paymentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Payment not found: " + request.paymentId()));
+        CallerAccess.requireOwner(resolvePayerId(payment), callerUserId);
 
         if (payment.getStatus().isTerminalPaid()) {
             return alreadyConfirmedResponse(payment);
@@ -147,6 +155,14 @@ public class PaymentServiceImpl implements PaymentService {
                 mentor.getWalletBalance(),
                 payment.getConfirmedAt()
         );
+    }
+
+    private static UUID resolvePayerId(Payment payment) {
+        if (payment.getBooking() != null) {
+            return payment.getBooking().getMentee().getId();
+        }
+        PurchasedLearningPackage purchase = payment.getLearningPackagePurchase();
+        return purchase != null ? purchase.getMentee().getId() : null;
     }
 
     private Mentor resolveMentor(Payment payment) {

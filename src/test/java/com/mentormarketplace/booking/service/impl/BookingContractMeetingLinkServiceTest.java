@@ -77,7 +77,7 @@ class BookingContractMeetingLinkServiceTest {
                 bookingService,
                 bookingRepository,
                 paymentRepository,
-                new PaymentProperties(new BigDecimal("15.0")),
+                new PaymentProperties(new BigDecimal("15.0"), false),
                 idempotencyService,
                 learningPackageService,
                 new GoogleMeetManualProvider(),

@@ -67,7 +67,7 @@ class BookingRescheduleCancelServiceTest {
                 bookingService,
                 bookingRepository,
                 paymentRepository,
-                new PaymentProperties(new BigDecimal("15.0")),
+                new PaymentProperties(new BigDecimal("15.0"), false),
                 new IdempotencyService(null),
                 learningPackageService,
                 new GoogleMeetManualProvider(),

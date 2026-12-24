@@ -33,28 +33,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/admin/admins").hasRole("super_admin")
                         .requestMatchers(HttpMethod.POST, "/admin/admins").hasRole("super_admin")
                         .requestMatchers("/admin/**").hasAnyRole("admin", "super_admin")
-                        .requestMatchers("/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/users/profile").permitAll()
+                        .requestMatchers("/auth/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/webhooks/cashfree").permitAll()
-                        .requestMatchers("/booking/**").permitAll()
-                        .requestMatchers("/mentors/profile", "/mentors/availability", "/mentors/available").permitAll()
-                        .requestMatchers("/mentors/search").permitAll()
-                        .requestMatchers(
-                                "/users/me",
-                                "/users/me/**",
-                                "/user/**",
-                                "/mentors/me/**",
-                                "/bookings/**",
-                                "/payments/**",
-                                "/payment/**",
-                                "/requests/**",
-                                "/learning-packages/**",
-                                "/notifications",
-                                "/notifications/**")
-                        .authenticated()
-                        .requestMatchers("/mentors/**").permitAll()
-                        .anyRequest()
-                        .permitAll())
+                        .requestMatchers("/mentors/me/**", "/mentors/available").authenticated()
+                        // Public mentor search, profiles and media.
+                        .requestMatchers(HttpMethod.GET, "/mentors/**").permitAll()
+                        // Anything not listed above needs a signed-in user, including future endpoints.
+                        .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> {
                     res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
