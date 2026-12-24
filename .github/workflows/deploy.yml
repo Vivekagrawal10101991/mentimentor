@@ -1,0 +1,35 @@
+name: Deploy to production
+
+# Runs only when someone starts it. It releases the latest main; see scripts/server-deploy.sh.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: production
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Release on the server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          SERVER_USER: ${{ secrets.DEPLOY_USER }}
+          HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          for name in HOST PORT SERVER_USER HOST_KEY SSH_KEY; do
+            [ -n "${!name}" ] || { echo "::error::A DEPLOY_ secret is missing. Run scripts/setup-deploy-access.sh on the server."; exit 1; }
+          done
+          umask 077
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          printf 'production %s\n' "$HOST_KEY" > "$RUNNER_TEMP/known_hosts"
+          ssh -i "$RUNNER_TEMP/key" -p "$PORT" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlias=production -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "$SERVER_USER@$HOST" "$GITHUB_SHA"

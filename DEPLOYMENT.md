@@ -176,7 +176,17 @@ Expected: backend / `healthz` returns JSON with status `UP`; `/` returns HTTP 20
 
 ---
 
-## Update after pulling new code
+## One-step releases from GitHub
+
+**Actions > Deploy to production > Run workflow** releases the latest `main`. It backs up the database, builds, restarts, checks the site and returns to the previous version if the check fails. Database changes are not undone; restore a backup for that.
+
+One-time setup, on the server from the project folder: `bash scripts/setup-deploy-access.sh`. It checks the server and prints the five `DEPLOY_*` secrets to add on GitHub. The key it creates can only run a release.
+
+The log and the ten newest backups are in `~/mentimentor-deploy` on the server. Copy backups off the server regularly.
+
+---
+
+## Update by hand after pulling new code
 
 ```bash
 cd mentimentor
