@@ -132,6 +132,8 @@ export const endpoints = {
   adminNotificationPreview: "/admin/notification-deliveries/preview",
   adminAuditLog: "/admin/audit-log",
   adminSettings: "/admin/settings",
+  tutorAccess: "/tutor/access",
+  tutorMessages: "/tutor/messages",
   mentorsMeIdentityDocuments: "/mentors/me/identity-documents",
   mentorsMeIdentityDocument: (kind: "pan" | "aadhaar") =>
     `/mentors/me/identity-documents/${kind}`,

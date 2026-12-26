@@ -13,6 +13,7 @@ import {
   Users,
   Video,
 } from "lucide-react";
+import { AiTutorCard } from "@/components/AiTutorCard";
 import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
 import { MentorGoogleCalendarPanel } from "@/components/MentorGoogleCalendarPanel";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -520,6 +521,8 @@ export function DashboardPage() {
                   <p className="text-xs text-white/70">Update learning profile</p>
                 </button>
               </div>
+
+              <AiTutorCard />
 
               <div>
                 <div className="mb-3 flex items-center justify-between">

@@ -38,6 +38,7 @@ export function AppLayout() {
         location.pathname.endsWith("/showcase") ||
         location.pathname.endsWith("/session-request"))) ||
     location.pathname === "/dashboard" ||
+    location.pathname === "/ai-tutor" ||
     location.pathname === "/study-partner" ||
     location.pathname === "/video-session" ||
     /^\/bookings\/[^/]+\/confirm$/.test(location.pathname) ||

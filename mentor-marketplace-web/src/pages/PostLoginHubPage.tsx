@@ -11,6 +11,7 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react";
+import { AiTutorCard } from "@/components/AiTutorCard";
 import { AppBottomNav } from "@/components/AppBottomNav";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
@@ -260,6 +261,8 @@ export function PostLoginHubPage() {
             </div>
           ) : null}
         </section>
+
+        <AiTutorCard />
 
         <section className="rounded-2xl border border-[#243B8F]/15 bg-white p-5">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-[#101A5C]">

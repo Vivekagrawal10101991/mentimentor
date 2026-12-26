@@ -69,6 +69,8 @@ class SecurityConfigAccessTest {
             "POST,/payment/confirm",
             "GET,/mentors/me/profile",
             "POST,/parent/send-otp",
+            "GET,/tutor/access",
+            "POST,/tutor/messages",
             "GET,/admin/mentors",
             "GET,/some-future-endpoint"
     })

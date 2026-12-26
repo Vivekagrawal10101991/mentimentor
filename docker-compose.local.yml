@@ -4,6 +4,8 @@
 #
 # For testing only. It is not public, keeps its own database, and
 # ignores .env: no real payments, emails or SMS. Login codes appear in the backend log.
+# Only exception: if ANTHROPIC_API_KEY is set (in .env, or as a Codespaces secret), the AI tutor
+# gives real answers, which cost money. Without it the tutor shows as not switched on.
 name: mentimentor-local
 
 services:
@@ -31,6 +33,7 @@ services:
       PAYMENT_MOCK_CONFIRM_ENABLED: "true"
       ADMIN_PORTAL_SUPER_USERNAME: localadmin
       ADMIN_PORTAL_SUPER_PASSWORD: localadmin123
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MENTOR_MEDIA_STORAGE_PATH: /data/mentor-media
     volumes:
       - media:/data/mentor-media

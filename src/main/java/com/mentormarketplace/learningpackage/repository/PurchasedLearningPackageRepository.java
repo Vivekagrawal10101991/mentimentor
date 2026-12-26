@@ -93,4 +93,14 @@ public interface PurchasedLearningPackageRepository extends JpaRepository<Purcha
             @Param("status") LearningPackageStatus status,
             Pageable pageable
     );
+
+    @Query("""
+            SELECT MAX(p.expiresAt) FROM PurchasedLearningPackage p
+            WHERE p.mentee.id = :menteeId
+              AND p.status IN :statuses
+            """)
+    Optional<Instant> findLatestExpiry(
+            @Param("menteeId") UUID menteeId,
+            @Param("statuses") Collection<LearningPackageStatus> statuses
+    );
 }

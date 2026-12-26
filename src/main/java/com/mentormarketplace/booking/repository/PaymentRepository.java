@@ -1,5 +1,6 @@
 package com.mentormarketplace.booking.repository;
 
+import com.mentormarketplace.booking.model.BookingStatus;
 import com.mentormarketplace.booking.model.Payment;
 import com.mentormarketplace.booking.model.PaymentStatus;
 import java.math.BigDecimal;
@@ -156,5 +157,19 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpec
     BigDecimal sumPaidByMentee(
             @Param("menteeId") UUID menteeId,
             @Param("statuses") Collection<PaymentStatus> statuses
+    );
+
+    /** When the mentee last paid for a class that was not cancelled. Package purchases are not included. */
+    @Query("""
+            select max(coalesce(p.confirmedAt, p.createdAt))
+            from Payment p
+            where p.booking.mentee.id = :menteeId
+              and p.status in :paidStatuses
+              and p.booking.status not in :excludedBookingStatuses
+            """)
+    Optional<Instant> findLatestClassPaymentTime(
+            @Param("menteeId") UUID menteeId,
+            @Param("paidStatuses") Collection<PaymentStatus> paidStatuses,
+            @Param("excludedBookingStatuses") Collection<BookingStatus> excludedBookingStatuses
     );
 }
