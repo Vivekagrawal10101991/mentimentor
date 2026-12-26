@@ -91,6 +91,7 @@ export const endpoints = {
     `/admin/question-bank/materials/${id}/${action}`,
   adminQuestionBankQuestions: "/admin/question-bank/questions",
   adminQuestionBankQuestion: (id: number) => `/admin/question-bank/questions/${id}`,
+  adminQuestionBankImport: "/admin/question-bank/questions/import",
   adminQuestionBankReview: "/admin/question-bank/questions/review",
   adminOverview: "/admin/overview",
   adminSearch: "/admin/search",

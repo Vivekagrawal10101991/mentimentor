@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ExcelTab } from "@/components/admin/questionBank/ExcelTab";
 import { MaterialsTab } from "@/components/admin/questionBank/MaterialsTab";
 import { PlacesTab } from "@/components/admin/questionBank/PlacesTab";
 import { QuestionsTab } from "@/components/admin/questionBank/QuestionsTab";
@@ -7,6 +8,7 @@ import { normalizeApiError } from "@/lib/apiError";
 
 const TABS = [
   { id: "pdfs", label: "PDFs" },
+  { id: "excel", label: "Excel" },
   { id: "questions", label: "Questions" },
   { id: "topics", label: "By chapter & topic" },
 ] as const;
@@ -45,7 +47,7 @@ export function AdminQuestionBankPage() {
       <div>
         <h1 className="text-xl font-semibold text-zinc-900">Question Bank</h1>
         <p className="text-sm text-zinc-500">
-          Upload PDFs, let the AI file their questions, then approve the ones students may see.{" "}
+          Add questions from PDFs or Excel, then approve the ones students may see.{" "}
           {count("APPROVED")} approved, {count("DRAFT")} to review.
         </p>
       </div>
@@ -73,6 +75,9 @@ export function AdminQuestionBankPage() {
         </div>
       )}
       {tab === "pdfs" && <MaterialsTab onShowQuestions={(materialId) => showQuestions({ materialId })} />}
+      {tab === "excel" && (
+        <ExcelTab onImported={loadPlaces} onShowQuestions={(status) => showQuestions({ status })} />
+      )}
       {tab === "questions" && (
         <QuestionsTab filter={filter} onFilter={setFilter} places={places} onChanged={loadPlaces} />
       )}

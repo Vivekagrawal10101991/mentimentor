@@ -32,7 +32,7 @@ public class BankQuestion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Empty once the PDF it came from is deleted. */
+    /** Empty for questions from Excel, and once the PDF it came from is deleted. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "material_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)

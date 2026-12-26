@@ -249,7 +249,7 @@ export function QuestionsTab({
         <div className="rounded-lg border border-[var(--admin-border)] bg-white">
           <AdminEmptyState
             title={loading ? "Loading…" : "No questions here"}
-            description={loading ? undefined : "Sort a PDF, or change the choices above."}
+            description={loading ? undefined : "Add questions from a PDF or Excel, or change the choices above."}
           />
         </div>
       ) : (

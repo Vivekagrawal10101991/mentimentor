@@ -49,7 +49,7 @@ export function PlacesTab({
   if (root.children.size === 0) {
     return (
       <div className="rounded-lg border border-[var(--admin-border)] bg-white">
-        <AdminEmptyState title="No questions yet" description="They appear here once a PDF has been sorted." />
+        <AdminEmptyState title="No questions yet" description="They appear here once you add them from a PDF or Excel." />
       </div>
     );
   }

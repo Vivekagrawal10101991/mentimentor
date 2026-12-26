@@ -141,6 +141,22 @@ export async function openMaterial(id: number, page?: number): Promise<void> {
   }
 }
 
+export interface ImportResult {
+  added: number;
+  alreadyInBank: number;
+  problems: { row: number; problem: string }[];
+}
+
+export async function importQuestions(file: File, approve: boolean): Promise<ImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("approve", String(approve));
+  const { data } = await httpClient.post<ImportResult>(endpoints.adminQuestionBankImport, form, {
+    timeout: 5 * 60_000,
+  });
+  return data;
+}
+
 export async function fetchQuestions(
   filter: QuestionFilter,
   page: number,

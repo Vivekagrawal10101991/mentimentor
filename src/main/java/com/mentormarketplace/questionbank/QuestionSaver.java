@@ -41,7 +41,7 @@ public class QuestionSaver {
         Map<String, FoundQuestion> byFingerprint = new LinkedHashMap<>();
         for (FoundQuestion q : found) {
             if (!clean(q.text()).isEmpty() && q.page() <= pages) {
-                byFingerprint.putIfAbsent(fingerprint(q), q);
+                byFingerprint.putIfAbsent(fingerprint(q.text(), q.options()), q);
             }
         }
         Set<String> known = byFingerprint.isEmpty()
@@ -101,7 +101,8 @@ public class QuestionSaver {
         return question;
     }
 
-    private static String name(String value, int max, Map<String, String> spelling) {
+    /** Reuses the first spelling seen, so "light" and "Light" stay one chapter. */
+    static String name(String value, int max, Map<String, String> spelling) {
         String name = clean(value).replaceAll("\\s+", " ");
         name = name.length() > max ? name.substring(0, max).strip() : name;
         String first = spelling.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
@@ -113,8 +114,8 @@ public class QuestionSaver {
         return value == null ? "" : value.replace("\u0000", "").strip();
     }
 
-    static String fingerprint(FoundQuestion q) {
-        String all = q.text() + "|" + (q.options() == null ? "" : String.join("|", q.options()));
+    static String fingerprint(String text, List<String> options) {
+        String all = text + "|" + (options == null ? "" : String.join("|", options));
         String same = all.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
         try {
             return HexFormat.of().formatHex(

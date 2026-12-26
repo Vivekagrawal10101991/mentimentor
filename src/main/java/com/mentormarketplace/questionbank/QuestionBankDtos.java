@@ -104,6 +104,16 @@ public final class QuestionBankDtos {
     ) {
     }
 
+    /**
+     * @param alreadyInBank rows left out because the same question is already saved
+     * @param problems      rows left out because something has to be corrected first
+     */
+    public record ImportResult(int added, int alreadyInBank, List<RowProblem> problems) {
+    }
+
+    public record RowProblem(int row, String problem) {
+    }
+
     /** @param incomplete questions left as they were because something is missing */
     public record ReviewResult(int changed, int incomplete) {
     }

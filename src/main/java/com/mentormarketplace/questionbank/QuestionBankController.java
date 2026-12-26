@@ -4,6 +4,7 @@ import com.mentormarketplace.admin.ops.dto.AdminOpsDtos.PageResponse;
 import com.mentormarketplace.admin.ops.support.AdminActorResolver;
 import com.mentormarketplace.questionbank.QuestionBankDtos.BankStatus;
 import com.mentormarketplace.questionbank.QuestionBankDtos.EditQuestionRequest;
+import com.mentormarketplace.questionbank.QuestionBankDtos.ImportResult;
 import com.mentormarketplace.questionbank.QuestionBankDtos.MaterialDto;
 import com.mentormarketplace.questionbank.QuestionBankDtos.QuestionDto;
 import com.mentormarketplace.questionbank.QuestionBankDtos.QuestionFilter;
@@ -34,10 +35,13 @@ import org.springframework.web.multipart.MultipartFile;
 public class QuestionBankController {
 
     private final QuestionBankService service;
+    private final QuestionSheetImporter importer;
     private final AdminActorResolver actors;
 
-    public QuestionBankController(QuestionBankService service, AdminActorResolver actors) {
+    public QuestionBankController(
+            QuestionBankService service, QuestionSheetImporter importer, AdminActorResolver actors) {
         this.service = service;
+        this.importer = importer;
         this.actors = actors;
     }
 
@@ -101,6 +105,16 @@ public class QuestionBankController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return service.questions(filter, page, size);
+    }
+
+    /** Adds questions from an Excel sheet. No AI is used. */
+    @PostMapping("/questions/import")
+    public ImportResult importSheet(
+            @RequestParam MultipartFile file,
+            @RequestParam(defaultValue = "false") boolean approve,
+            HttpServletRequest request
+    ) {
+        return importer.importSheet(file, approve, actors.requireActor(), request.getRemoteAddr());
     }
 
     /** How many questions there are in each place, by difficulty and review status. */
