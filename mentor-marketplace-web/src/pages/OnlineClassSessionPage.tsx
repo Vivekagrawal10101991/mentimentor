@@ -438,6 +438,16 @@ export function OnlineClassSessionPage() {
             </p>
           ) : null}
 
+          {booking.status === "completed" && isMentor ? (
+            <button
+              type="button"
+              onClick={() => navigate(`/rate-students?class=${id}`)}
+              className="w-full rounded-xl bg-[#243B8F] px-4 py-3 text-sm font-semibold text-white"
+            >
+              Rate this student
+            </button>
+          ) : null}
+
           {reportDone ? (
             <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-700">
               Thanks — your report was received.

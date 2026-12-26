@@ -30,6 +30,16 @@ public final class TwilioOtpSmsSender implements OtpSmsSender {
 
     @Override
     public void sendLoginOtp(String countryCode, String phoneNumber, String otpCode) {
+        send(countryCode, phoneNumber, "Your verification code is: " + otpCode);
+    }
+
+    @Override
+    public void sendParentLinkOtp(String countryCode, String phoneNumber, String otpCode) {
+        send(countryCode, phoneNumber, "Your child wants to add you as a parent on Mentimentor. "
+                + "If you agree, give them this code: " + otpCode);
+    }
+
+    private void send(String countryCode, String phoneNumber, String body) {
         String to = toE164(countryCode, phoneNumber);
         String accountSid = properties.accountSid();
         String authToken = properties.authToken();
@@ -54,7 +64,7 @@ public final class TwilioOtpSmsSender implements OtpSmsSender {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("To", to);
         form.add("From", from);
-        form.add("Body", "Your verification code is: " + otpCode);
+        form.add("Body", body);
 
         try {
             restClient

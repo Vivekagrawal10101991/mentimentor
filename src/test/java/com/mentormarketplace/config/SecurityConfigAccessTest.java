@@ -73,6 +73,10 @@ class SecurityConfigAccessTest {
             "GET,/tutor/access",
             "GET,/quizzes",
             "POST,/quizzes/1/finish",
+            "GET,/progress",
+            "POST,/parent-access/code",
+            "GET,/parent-portal/children",
+            "PUT,/class-feedback/1",
             "POST,/tutor/messages",
             "GET,/admin/mentors",
             "GET,/admin/question-bank/questions",
@@ -86,6 +90,7 @@ class SecurityConfigAccessTest {
     @ParameterizedTest
     @CsvSource({
             "POST,/auth/otp/send",
+            "POST,/auth/parent/otp/verify",
             "GET,/auth/google/calendar/callback",
             "POST,/webhooks/cashfree",
             "GET,/actuator/health",
@@ -106,11 +111,25 @@ class SecurityConfigAccessTest {
     }
 
     @Test
+    void parentsReachOnlyTheirPortal() throws Exception {
+        String bearer = "Bearer " + jwtTokenService.createAccessToken(UUID.randomUUID(), List.of("parent"));
+        mvc.perform(request(HttpMethod.GET, "/parent-portal/children").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNotFound());
+        for (String path : List.of("/progress", "/quizzes", "/tutor/messages", "/users/me", "/payments",
+                "/parent-access", "/mentors/me/profile", "/admin/mentors", "/some-future-endpoint")) {
+            mvc.perform(request(HttpMethod.GET, path).header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void signedInUserPassesButCannotReachAdmin() throws Exception {
         String bearer = "Bearer " + jwtTokenService.createAccessToken(UUID.randomUUID(), List.of("mentee"));
         mvc.perform(request(HttpMethod.POST, "/booking/create").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNotFound());
         mvc.perform(request(HttpMethod.GET, "/admin/mentors").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(request(HttpMethod.GET, "/parent-portal/children").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isForbidden());
     }
 }

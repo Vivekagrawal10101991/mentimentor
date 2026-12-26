@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -172,4 +173,14 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID>, JpaSpec
             @Param("paidStatuses") Collection<PaymentStatus> paidStatuses,
             @Param("excludedBookingStatuses") Collection<BookingStatus> excludedBookingStatuses
     );
+
+    /** Payments for the student's classes and packages, newest first. */
+    @Query("""
+            select p from Payment p
+            left join p.booking b
+            left join p.learningPackagePurchase k
+            where b.mentee.id = :studentId or k.mentee.id = :studentId
+            order by p.createdAt desc
+            """)
+    List<Payment> findForStudent(@Param("studentId") UUID studentId, Limit limit);
 }

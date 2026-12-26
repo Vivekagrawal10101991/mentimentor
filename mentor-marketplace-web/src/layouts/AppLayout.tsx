@@ -1,4 +1,4 @@
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { User } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -7,6 +7,7 @@ import { clearFindMentorPrefs } from "@/lib/findMentorPrefs";
 import {
   clearStoredSession,
   getStoredRoles,
+  isParentSession,
 } from "@/lib/sessionUser";
 import { hasLiveSession, hasPortalAdminRole } from "@/lib/sessionExpiry";
 
@@ -15,7 +16,26 @@ export function AppLayout() {
   const navigate = useNavigate();
   const signedIn = hasLiveSession();
   const portalAdmin = signedIn && hasPortalAdminRole(getStoredRoles());
+  const isParentRoute = location.pathname === "/parent" || location.pathname.startsWith("/parent/");
+
+  // Parents have their own pages; the server refuses them everything else.
+  if (
+    signedIn &&
+    isParentSession() &&
+    !isParentRoute &&
+    !["/", "/login", "/signup", "/admin/login", "/payment/callback"].includes(location.pathname)
+  ) {
+    return <Navigate to="/parent" replace />;
+  }
+  if (!signedIn && isParentRoute && location.pathname !== "/parent/login") {
+    return <Navigate to="/parent/login" replace />;
+  }
+
   const isSimpleLayoutRoute =
+    isParentRoute ||
+    (signedIn && isParentSession()) ||
+    location.pathname.startsWith("/progress") ||
+    location.pathname === "/rate-students" ||
     location.pathname === "/" ||
     location.pathname === "/login" ||
     location.pathname === "/signup" ||

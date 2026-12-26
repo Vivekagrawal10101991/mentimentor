@@ -116,6 +116,13 @@ public class QuizService {
         return QuizDtos.QuizView.from(quiz);
     }
 
+    /** How the student did by topic since then, weakest first. */
+    @Transactional(readOnly = true)
+    public List<TopicResult> topicsSince(UUID userId, Instant since) {
+        return topicResults(quizzes.findByUser_IdAndFinishedAtGreaterThanEqualOrderByIdDesc(
+                userId, since, Limit.of(REMEMBERED_QUIZZES)));
+    }
+
     private boolean isUnlocked(UUID userId) {
         return accessService.accessUntil(userId, Instant.now()).isPresent();
     }

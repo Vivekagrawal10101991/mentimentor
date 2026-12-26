@@ -22,4 +22,34 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     Optional<Quiz> findForMarking(Long id, UUID userId);
 
     long countByUser_IdAndCreatedAtAfter(UUID userId, Instant since);
+
+    List<Quiz> findByUser_IdAndFinishedAtGreaterThanEqualOrderByIdDesc(UUID userId, Instant since, Limit limit);
+
+    /** Without the questions themselves, which can be large. */
+    interface FinishedQuiz {
+        Long getId();
+
+        String getSubject();
+
+        String getGrade();
+
+        String getChapter();
+
+        String getTopic();
+
+        int getScore();
+
+        int getTotal();
+
+        Instant getFinishedAt();
+    }
+
+    @Query(nativeQuery = true, value = """
+            select id, subject, grade, chapter, topic, score,
+                   jsonb_array_length(items) as total, finished_at as "finishedAt"
+            from student_quizzes
+            where user_id = :userId and finished_at >= :since
+            order by finished_at desc
+            """)
+    List<FinishedQuiz> findFinishedSince(UUID userId, Instant since);
 }

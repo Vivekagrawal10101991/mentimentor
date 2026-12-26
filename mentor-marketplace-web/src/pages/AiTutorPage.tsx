@@ -136,7 +136,7 @@ export function AiTutorPage() {
               What are you studying today?
             </h2>
             <p className="mb-4 text-sm text-slate-600">
-              Ask in English, Hindi or any language you like.
+              Ask in English, Hindi or any language you like. Parents you have added can see your questions.
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               {STARTERS.map((starter) => (

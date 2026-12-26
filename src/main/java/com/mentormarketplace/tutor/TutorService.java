@@ -2,6 +2,7 @@ package com.mentormarketplace.tutor;
 
 import com.mentormarketplace.user.repository.UserRepository;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -27,6 +28,7 @@ public class TutorService {
     private final TutorTurnRepository turnRepository;
     private final UserRepository userRepository;
     private final TutorAssistant assistant;
+    private final TutorActivityRepository activity;
 
     public TutorService(
             TutorProperties properties,
@@ -34,7 +36,8 @@ public class TutorService {
             TutorDailyQuota quota,
             TutorTurnRepository turnRepository,
             UserRepository userRepository,
-            TutorAssistant assistant
+            TutorAssistant assistant,
+            TutorActivityRepository activity
     ) {
         this.properties = properties;
         this.accessService = accessService;
@@ -42,6 +45,7 @@ public class TutorService {
         this.turnRepository = turnRepository;
         this.userRepository = userRepository;
         this.assistant = assistant;
+        this.activity = activity;
     }
 
     public TutorDtos.Access access(UUID userId) {
@@ -83,6 +87,7 @@ public class TutorService {
             String answer = assistant.answer(context(userId), text);
             TutorTurn saved = turnRepository.save(
                     new TutorTurn(userRepository.getReferenceById(userId), text, answer));
+            activity.addQuestion(userId, LocalDate.now(TutorDailyQuota.INDIA));
             return new TutorDtos.Answer(TutorDtos.Turn.from(saved), quota.remaining(userId));
         } catch (RuntimeException e) {
             quota.giveBack(reservation);

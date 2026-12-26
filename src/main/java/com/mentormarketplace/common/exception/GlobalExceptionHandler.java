@@ -53,6 +53,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    // Not 401: the website treats that as an ended session and would sign the person out.
     @ExceptionHandler(InvalidOtpException.class)
     public ResponseEntity<ApiError> handleInvalidOtp(
             InvalidOtpException ex,
@@ -60,13 +61,13 @@ public class GlobalExceptionHandler {
     ) {
         ApiError body = new ApiError(
                 Instant.now(),
-                HttpStatus.UNAUTHORIZED.value(),
+                HttpStatus.BAD_REQUEST.value(),
                 "INVALID_OTP",
                 ex.getMessage(),
                 request.getRequestURI(),
                 Map.of()
         );
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     @ExceptionHandler(OtpExpiredException.class)
@@ -76,13 +77,13 @@ public class GlobalExceptionHandler {
     ) {
         ApiError body = new ApiError(
                 Instant.now(),
-                HttpStatus.UNAUTHORIZED.value(),
+                HttpStatus.BAD_REQUEST.value(),
                 "OTP_EXPIRED",
                 ex.getMessage(),
                 request.getRequestURI(),
                 Map.of()
         );
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     @ExceptionHandler(UnauthorizedCredentialsException.class)

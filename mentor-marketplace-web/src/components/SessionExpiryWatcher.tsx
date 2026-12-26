@@ -13,6 +13,7 @@ export function SessionExpiryWatcher() {
     if (
       location.pathname === "/login" ||
       location.pathname === "/signup" ||
+      location.pathname === "/parent/login" ||
       location.pathname === "/admin/login"
     ) {
       return;

@@ -6,4 +6,6 @@ public interface OtpSmsSender {
     boolean sendsRealSms();
 
     void sendLoginOtp(String countryCode, String phoneNumber, String otpCode);
+
+    void sendParentLinkOtp(String countryCode, String phoneNumber, String otpCode);
 }

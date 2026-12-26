@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
@@ -67,6 +68,15 @@ public class OtpAuthServiceImpl implements OtpAuthService {
 
     @Override
     public SendOtpResponse sendOtp(SendOtpRequest request) {
+        return send(request.countryCode(), request.phoneNumber(), null);
+    }
+
+    @Override
+    public SendOtpResponse sendParentLinkOtp(UUID studentId, String countryCode, String phoneNumber) {
+        return send(countryCode, phoneNumber, studentId);
+    }
+
+    private SendOtpResponse send(String countryCode, String phoneNumber, UUID parentOfUserId) {
         UUID otpRequestId = UUID.randomUUID();
         int otpDigits = pickOtpDigits();
         String otpCode = generateOtpCode(otpDigits);
@@ -79,8 +89,9 @@ public class OtpAuthServiceImpl implements OtpAuthService {
                 otpRequestId,
                 0,
                 expiresAt,
-                request.countryCode(),
-                request.phoneNumber()
+                countryCode,
+                phoneNumber,
+                parentOfUserId
         );
 
         otpRedisRepository.save(otpRequestId, meta, Duration.ofSeconds(otpProperties.ttlSeconds()));
@@ -88,19 +99,23 @@ public class OtpAuthServiceImpl implements OtpAuthService {
         if (otpProperties.logCodeToConsole()) {
             log.warn(
                     "OTP (dev log) {} {} -> {}",
-                    request.countryCode(),
-                    request.phoneNumber(),
+                    countryCode,
+                    phoneNumber,
                     otpCode
             );
         }
 
-        otpSmsSender.sendLoginOtp(request.countryCode(), request.phoneNumber(), otpCode);
+        if (parentOfUserId == null) {
+            otpSmsSender.sendLoginOtp(countryCode, phoneNumber, otpCode);
+        } else {
+            otpSmsSender.sendParentLinkOtp(countryCode, phoneNumber, otpCode);
+        }
 
         if (!otpProperties.logCodeToConsole() && !otpSmsSender.sendsRealSms()) {
             log.debug(
                     "OTP stored; SMS not configured (Twilio env or OTP_LOG_CODE=true). {} {}",
-                    request.countryCode(),
-                    request.phoneNumber()
+                    countryCode,
+                    phoneNumber
             );
         }
 
@@ -114,9 +129,19 @@ public class OtpAuthServiceImpl implements OtpAuthService {
     }
 
     @Override
-    public OtpVerifyResult verifyOtp(VerifyOtpRequest request) {
+    public VerifiedPhone verifyPhone(VerifyOtpRequest request) {
+        return consume(request, null);
+    }
+
+    @Override
+    public VerifiedPhone verifyParentLinkOtp(UUID studentId, VerifyOtpRequest request) {
+        return consume(request, studentId);
+    }
+
+    private VerifiedPhone consume(VerifyOtpRequest request, UUID parentOfUserId) {
         OtpRedisRepository.OtpMeta meta = otpRedisRepository
                 .findByOtpRequestId(request.otpRequestId())
+                .filter(m -> Objects.equals(m.parentOfUserId(), parentOfUserId))
                 .orElseThrow(() -> new OtpExpiredException("OTP expired or not found"));
 
         Instant now = Instant.now();
@@ -148,7 +173,8 @@ public class OtpAuthServiceImpl implements OtpAuthService {
                     nextAttempts,
                     meta.expiresAt(),
                     meta.countryCode(),
-                    meta.phoneNumber()
+                    meta.phoneNumber(),
+                    meta.parentOfUserId()
             );
             otpRedisRepository.save(request.otpRequestId(), updatedMeta, ttlLeft);
             throw new InvalidOtpException("Invalid OTP");
@@ -156,6 +182,12 @@ public class OtpAuthServiceImpl implements OtpAuthService {
 
         // OTP verified: consume OTP so it can't be reused.
         otpRedisRepository.delete(request.otpRequestId());
+        return new VerifiedPhone(meta.countryCode(), meta.phoneNumber());
+    }
+
+    @Override
+    public OtpVerifyResult verifyOtp(VerifyOtpRequest request) {
+        VerifiedPhone meta = consume(request, null);
 
         User user = userRepository
                 .findByCountryCodeAndPhoneNumber(meta.countryCode(), meta.phoneNumber())

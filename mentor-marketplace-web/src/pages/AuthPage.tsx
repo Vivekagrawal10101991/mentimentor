@@ -68,7 +68,7 @@ function messageAfterOtpSent(hint: OtpDeliveryHint): {
 }
 
 type AuthVariant = "login" | "signup";
-type AuthMode = "member" | "admin";
+type AuthMode = "member" | "admin" | "parent";
 
 export interface AuthRoleGate {
   anyOf: string[];
@@ -101,6 +101,7 @@ export function AuthPage({
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const isAdminPortal = authMode === "admin";
+  const isParent = authMode === "parent";
   const [countryCode, setCountryCode] = useState("+91");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -117,14 +118,14 @@ export function AuthPage({
 
   // Honor ?next=/path from auth-gated CTAs (also mirrored into sessionStorage).
   useEffect(() => {
-    if (isAdminPortal) {
+    if (isAdminPortal || isParent) {
       return;
     }
     const next = safeInternalPath(searchParams.get("next"));
     if (next) {
       setPostAuthReturn(next);
     }
-  }, [isAdminPortal, searchParams]);
+  }, [isAdminPortal, isParent, searchParams]);
   const [otpSetupWarning, setOtpSetupWarning] = useState<string | null>(null);
   const [adminUsername, setAdminUsername] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
@@ -149,6 +150,8 @@ export function AuthPage({
 
   const title = isAdminPortal
     ? "Admin sign-in"
+    : isParent
+    ? "Parent sign-in"
     : becomingMentor
       ? "Sign in to become a mentor"
       : variant === "signup"
@@ -156,6 +159,8 @@ export function AuthPage({
         : "Welcome back";
   const subtitle = isAdminPortal
     ? "Sign in with your portal username and password."
+    : isParent
+    ? "See how your child is doing, and pay for their classes. Use the number your child added for you."
     : becomingMentor
       ? "You need an account first. Sign in, then we’ll take you to mentor onboarding."
       : variant === "signup"
@@ -272,7 +277,7 @@ export function AuthPage({
 
     try {
       const { data } = await httpClient.post<VerifyOtpResponse>(
-        endpoints.verifyOtp,
+        isParent ? endpoints.parentSignIn : endpoints.verifyOtp,
         payload
       );
       storeSignIn(data);
@@ -533,6 +538,26 @@ export function AuthPage({
           >
             {!otpRequestId ? (
               <div className="space-y-6">
+                {variant === "login" ? (
+                  <nav aria-label="Who is signing in" className="flex rounded-full bg-[#F6F7F2] p-1">
+                    {[
+                      { to: "/login", label: "Student or mentor", current: !isParent },
+                      { to: "/parent/login", label: "Parent", current: isParent },
+                    ].map((option) => (
+                      <Link
+                        key={option.to}
+                        to={option.to}
+                        replace
+                        aria-current={option.current ? "page" : undefined}
+                        className={`flex-1 rounded-full px-4 py-2 text-center text-sm font-semibold ${
+                          option.current ? "bg-white text-[#243B8F] shadow-sm" : "text-gray-600"
+                        }`}
+                      >
+                        {option.label}
+                      </Link>
+                    ))}
+                  </nav>
+                ) : null}
                 <div>
                   <p className="mb-3 inline-block rounded-full bg-[#DFFF2F] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#101A5C]">
                     {variant === "signup" ? "Get started" : "Sign in"}
@@ -543,7 +568,7 @@ export function AuthPage({
                   <p className="text-gray-600">{subtitle}</p>
                 </div>
 
-                {googleClientId ? (
+                {isParent ? null : googleClientId ? (
                   <div className="space-y-4">
                     <div className="rounded-2xl border border-[#101A5C]/10 bg-[#F6F7F2] p-4">
                       <div className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-[#101A5C]">
@@ -594,7 +619,7 @@ export function AuthPage({
                       id="countryCode"
                       value={countryCode}
                       onChange={(event) => setCountryCode(event.target.value)}
-                      className={`${inputClass} w-[7.5rem] shrink-0 appearance-none bg-[length:12px] bg-[right_0.75rem_center] bg-no-repeat pr-8`}
+                      className={`${inputClass} !w-[7.5rem] shrink-0 appearance-none bg-[length:12px] bg-[right_0.75rem_center] bg-no-repeat pr-8`}
                       style={{
                         backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")`,
                       }}
@@ -721,7 +746,9 @@ export function AuthPage({
             )}
 
             <p className="text-center text-sm text-gray-500">
-              {variant === "signup" ? (
+              {isParent ? (
+                "Not linked yet? Your child can add you under My performance, Parent login."
+              ) : variant === "signup" ? (
                 <>
                   Already have an account?{" "}
                   <Link
@@ -759,7 +786,18 @@ export function AuthPage({
 }
 
 export function LoginPage() {
-  return <AuthPage variant="login" />;
+  return <AuthPage key="login" variant="login" />;
+}
+
+export function ParentLoginPage() {
+  return (
+    <AuthPage
+      key="parent"
+      variant="login"
+      authMode="parent"
+      roleGate={{ anyOf: ["parent"], redirectTo: "/parent", failMessage: "This is not a parent account." }}
+    />
+  );
 }
 
 export function SignupPage() {

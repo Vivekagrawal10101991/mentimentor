@@ -75,6 +75,10 @@ export function storeSignIn(signIn: VerifyOtpResponse): void {
   }
 }
 
+export function isParentSession(): boolean {
+  return getStoredRoles().includes("parent");
+}
+
 export function clearStoredSession(): void {
   try {
     for (const key of SESSION_KEYS) {

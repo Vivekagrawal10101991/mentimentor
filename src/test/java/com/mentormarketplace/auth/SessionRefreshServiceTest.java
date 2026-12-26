@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import com.mentormarketplace.auth.service.SessionRefreshService;
 import com.mentormarketplace.common.exception.UnauthorizedCredentialsException;
 import com.mentormarketplace.config.JwtProperties;
+import com.mentormarketplace.parentaccess.ParentAccessService;
 import com.mentormarketplace.user.model.AccountStatus;
 import com.mentormarketplace.user.model.User;
 import com.mentormarketplace.user.repository.UserRepository;
@@ -24,6 +25,7 @@ class SessionRefreshServiceTest {
     private final UUID userId = UUID.randomUUID();
     private final User user = mock(User.class);
     private final UserRepository users = mock(UserRepository.class);
+    private final ParentAccessService parents = mock(ParentAccessService.class);
     private final JwtTokenService tokens = tokens("secret", Duration.ofDays(7));
 
     @BeforeEach
@@ -68,7 +70,7 @@ class SessionRefreshServiceTest {
     }
 
     private SessionRefreshService service() {
-        return new SessionRefreshService(tokens, properties("secret", Duration.ofDays(7)), users);
+        return new SessionRefreshService(tokens, properties("secret", Duration.ofDays(7)), users, parents);
     }
 
     private static JwtTokenService tokens(String secret, Duration refreshTtl) {

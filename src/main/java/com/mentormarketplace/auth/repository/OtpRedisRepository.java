@@ -60,13 +60,15 @@ public class OtpRedisRepository {
         return "auth:otp:req:" + otpRequestId;
     }
 
+    /** @param parentOfUserId set when the code links a parent to this student; such a code never signs anyone in */
     public static record OtpMeta(
             String code,
             UUID otpRequestId,
             int attempts,
             Instant expiresAt,
             String countryCode,
-            String phoneNumber
+            String phoneNumber,
+            UUID parentOfUserId
     ) {
     }
 }

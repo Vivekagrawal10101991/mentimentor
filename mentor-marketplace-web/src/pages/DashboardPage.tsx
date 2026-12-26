@@ -17,6 +17,7 @@ import { AiTutorCard } from "@/components/AiTutorCard";
 import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
 import { MentorGoogleCalendarPanel } from "@/components/MentorGoogleCalendarPanel";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ProgressCard } from "@/components/ProgressCard";
 import { QuizCard } from "@/components/QuizCard";
 import { normalizeApiError } from "@/lib/apiError";
 import { clearFindMentorPrefs, saveFindMentorPrefs, setRematchRequestId } from "@/lib/findMentorPrefs";
@@ -523,6 +524,8 @@ export function DashboardPage() {
                 </button>
               </div>
 
+              <ProgressCard />
+
               <AiTutorCard />
 
               <QuizCard />
@@ -622,6 +625,22 @@ export function DashboardPage() {
                   </p>
                 </div>
               </div>
+
+              {data.mentor ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("/rate-students")}
+                  className="flex w-full items-center justify-between rounded-2xl border border-[#243B8F]/15 bg-white p-4 text-left"
+                >
+                  <span>
+                    <span className="block font-semibold text-[#101A5C]">Rate your students</span>
+                    <span className="text-sm text-slate-600">
+                      Give feedback after each class. Students and parents see it.
+                    </span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-[#243B8F]" aria-hidden />
+                </button>
+              ) : null}
 
               {data.mentor ? <MentorGoogleCalendarPanel /> : null}
 

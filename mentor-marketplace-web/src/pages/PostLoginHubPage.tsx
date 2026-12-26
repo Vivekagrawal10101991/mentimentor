@@ -14,6 +14,7 @@ import {
 import { AiTutorCard } from "@/components/AiTutorCard";
 import { AppBottomNav } from "@/components/AppBottomNav";
 import { DeleteAccountSection } from "@/components/DeleteAccountSection";
+import { ProgressCard } from "@/components/ProgressCard";
 import { QuizCard } from "@/components/QuizCard";
 import { ONBOARDING_CATEGORIES } from "@/constants/onboardingCategories";
 import { normalizeApiError } from "@/lib/apiError";
@@ -262,6 +263,8 @@ export function PostLoginHubPage() {
             </div>
           ) : null}
         </section>
+
+        <ProgressCard />
 
         <AiTutorCard />
 

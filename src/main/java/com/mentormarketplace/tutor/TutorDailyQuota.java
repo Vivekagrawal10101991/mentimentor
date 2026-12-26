@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class TutorDailyQuota {
 
-    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
+    static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     private final StringRedisTemplate redis;
     private final TutorProperties properties;

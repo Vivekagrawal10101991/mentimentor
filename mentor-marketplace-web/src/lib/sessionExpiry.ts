@@ -3,6 +3,7 @@ import {
   getStoredAccessToken,
   getStoredRefreshToken,
   getStoredRoles,
+  isParentSession,
 } from "@/lib/sessionUser";
 import { refreshSession } from "@/lib/sessionRefresh";
 import { setPostAuthReturn } from "@/lib/postAuthRedirect";
@@ -52,6 +53,7 @@ function isAuthRoute(pathname: string): boolean {
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname === "/admin/login" ||
+    pathname === "/parent/login" ||
     pathname.startsWith("/login?") ||
     pathname.startsWith("/signup?")
   );
@@ -91,7 +93,12 @@ export function redirectToSignInForExpiredSession(options?: {
       : (pathname + search).length > 0
         ? pathname + search
         : "/");
+  const parentSession = isParentSession() || pathname.startsWith("/parent/") || pathname === "/parent";
   clearStoredSession();
+  if (parentSession) {
+    window.location.assign("/parent/login");
+    return;
+  }
   if (portalSession) {
     window.location.assign("/admin/login");
     return;

@@ -13,6 +13,7 @@ import com.mentormarketplace.mentor.model.MentorWorkItem;
 import com.mentormarketplace.mentor.repository.MentorRepository;
 import com.mentormarketplace.mentor.repository.MentorWorkItemRepository;
 import com.mentormarketplace.parent.repository.ParentDetailsRepository;
+import com.mentormarketplace.parentaccess.ParentAccessService;
 import com.mentormarketplace.payment.repository.PaymentTransactionRepository;
 import com.mentormarketplace.payment.repository.RefundRepository;
 import com.mentormarketplace.request.model.LearningRequest;
@@ -53,6 +54,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
     private final MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository;
     private final MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository;
     private final MediaStorage mediaStorage;
+    private final ParentAccessService parentAccessService;
 
     public AccountDeletionServiceImpl(
             EntityManager entityManager,
@@ -69,7 +71,8 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
             MentorWorkItemRepository mentorWorkItemRepository,
             MentorAvailabilitySnapshotRepository mentorAvailabilitySnapshotRepository,
             MentorAvailabilityRedisRepository mentorAvailabilityRedisRepository,
-            MediaStorage mediaStorage
+            MediaStorage mediaStorage,
+            ParentAccessService parentAccessService
     ) {
         this.entityManager = entityManager;
         this.userRepository = userRepository;
@@ -86,6 +89,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         this.mentorAvailabilitySnapshotRepository = mentorAvailabilitySnapshotRepository;
         this.mentorAvailabilityRedisRepository = mentorAvailabilityRedisRepository;
         this.mediaStorage = mediaStorage;
+        this.parentAccessService = parentAccessService;
     }
 
     @Override
@@ -112,6 +116,7 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         }
 
         parentDetailsRepository.deleteByUser_Id(userId);
+        parentAccessService.removeAllFor(userId);
         menteeInterestRepository.deleteByUser_Id(userId);
         userProfileRepository.deleteByUser_Id(userId);
 
@@ -199,6 +204,8 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         }
         refundRepository.deleteByPayment_IdIn(paymentIds);
         paymentTransactionRepository.deleteByPayment_IdIn(paymentIds);
+        // The bulk delete below does not wait for these on its own.
+        entityManager.flush();
         entityManager.createQuery("DELETE FROM Payment p WHERE p.id IN :ids")
                 .setParameter("ids", paymentIds)
                 .executeUpdate();

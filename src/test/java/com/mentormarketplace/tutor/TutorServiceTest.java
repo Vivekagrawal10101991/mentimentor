@@ -30,6 +30,7 @@ class TutorServiceTest {
     private final TutorDailyQuota quota = mock(TutorDailyQuota.class);
     private final TutorTurnRepository turns = mock(TutorTurnRepository.class);
     private final TutorAssistant assistant = mock(TutorAssistant.class);
+    private final TutorActivityRepository activity = mock(TutorActivityRepository.class);
 
     @BeforeEach
     void paidStudent() {
@@ -44,6 +45,7 @@ class TutorServiceTest {
     void savesTheAnswer() {
         assertEquals("42", service("key").ask(userId, " What is 6 x 7? ").turn().answer());
         verify(turns).save(argThat(t -> t.getQuestion().equals("What is 6 x 7?")));
+        verify(activity).addQuestion(eq(userId), any());
         verify(quota, never()).giveBack(any());
     }
 
@@ -72,6 +74,7 @@ class TutorServiceTest {
         when(assistant.answer(any(), any())).thenThrow(new TutorUnavailableException("down"));
         assertRejected(HttpStatus.SERVICE_UNAVAILABLE, "key");
         verify(quota).giveBack("today");
+        verifyNoInteractions(activity);
         verify(turns, never()).save(any());
     }
 
@@ -90,6 +93,7 @@ class TutorServiceTest {
 
     private TutorService service(String key) {
         return new TutorService(
-                new TutorProperties(key, "model", 20, 30), access, quota, turns, mock(UserRepository.class), assistant);
+                new TutorProperties(key, "model", 20, 30), access, quota, turns, mock(UserRepository.class), assistant,
+                activity);
     }
 }

@@ -3,11 +3,15 @@ import { AppLayout } from "@/layouts/AppLayout";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { BookingPage } from "@/pages/BookingPage";
 import { HomePage } from "@/pages/HomePage";
-import { AdminLoginPage, LoginPage, SignupPage } from "@/pages/AuthPage";
+import { AdminLoginPage, LoginPage, ParentLoginPage, SignupPage } from "@/pages/AuthPage";
 import { AccountDetailsPage } from "@/pages/AccountDetailsPage";
 import { AccountVerificationPage } from "@/pages/AccountVerificationPage";
 import { AdminKycPage } from "@/pages/AdminKycPage";
 import { RouteErrorPage } from "@/pages/RouteErrorPage";
+import { ParentPage } from "@/pages/ParentPage";
+import { ProgressPage } from "@/pages/ProgressPage";
+import { RateStudentsPage } from "@/pages/RateStudentsPage";
+import { ReceiptPage } from "@/pages/ReceiptPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { ParentVerificationPage } from "@/pages/ParentVerificationPage";
@@ -121,6 +125,12 @@ export const router = createBrowserRouter([
       { path: "profiles/mentor", element: <MentorOnboardingPage /> },
       { path: "mentor-onboarding", element: <MentorOnboardingPage /> },
       { path: "dashboard", element: <DashboardPage /> },
+      { path: "progress", element: <ProgressPage /> },
+      { path: "progress/receipts/:paymentId", element: <ReceiptPage /> },
+      { path: "rate-students", element: <RateStudentsPage /> },
+      { path: "parent", element: <ParentPage /> },
+      { path: "parent/login", element: <ParentLoginPage /> },
+      { path: "parent/receipts/:paymentId", element: <ReceiptPage /> },
       { path: "ai-tutor", element: <AiTutorPage /> },
       { path: "quizzes", element: <QuizzesPage /> },
       { path: "quizzes/:quizId", element: <QuizPage /> },

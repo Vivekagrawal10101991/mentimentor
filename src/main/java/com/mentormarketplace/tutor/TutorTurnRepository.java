@@ -1,5 +1,6 @@
 package com.mentormarketplace.tutor;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
@@ -14,6 +15,8 @@ public interface TutorTurnRepository extends JpaRepository<TutorTurn, Long> {
     long countByUser_Id(UUID userId);
 
     List<TutorTurn> findByUser_IdOrderByIdDesc(UUID userId, Limit limit);
+
+    List<TutorTurn> findByUser_IdAndCreatedAtGreaterThanEqualOrderByIdDesc(UUID userId, Instant since, Limit limit);
 
     @Transactional
     @Modifying

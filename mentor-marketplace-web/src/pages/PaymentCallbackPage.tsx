@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { normalizeApiError } from "@/lib/apiError";
+import { isParentSession } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type { PaymentVerifyResult } from "@/types";
 
@@ -28,7 +29,9 @@ export function PaymentCallbackPage() {
     (async () => {
       try {
         const { data } = await httpClient.post<PaymentVerifyResult>(
-          endpoints.paymentVerify(paymentId)
+          isParentSession()
+            ? endpoints.parentVerifyPayment(paymentId)
+            : endpoints.paymentVerify(paymentId)
         );
         if (!cancelled) setResult(data);
       } catch (err) {
@@ -63,7 +66,11 @@ export function PaymentCallbackPage() {
         {!loading && paid ? (
           <div className="alert-success mt-6" role="status">
             <p className="font-semibold">Payment successful</p>
-            <p className="mt-1 text-emerald-800/95">Your package is ready.</p>
+            {result?.purchaseId ? (
+              <p className="mt-1 text-emerald-800/95">
+                {isParentSession() ? "The package is ready." : "Your package is ready."}
+              </p>
+            ) : null}
             {result?.remainingClassCount != null ? (
               <p className="mt-2 text-sm text-emerald-900">
                 {result.remainingClassCount} sessions remaining
@@ -72,11 +79,17 @@ export function PaymentCallbackPage() {
             <button
               type="button"
               className="btn-primary mt-4"
-              onClick={() =>
-                navigate(mentorId ? `/mentors/${mentorId}/book` : "/")
-              }
+              onClick={() => {
+                if (isParentSession()) {
+                  navigate("/parent?tab=payments");
+                } else if (result?.purchaseId) {
+                  navigate(mentorId ? `/mentors/${mentorId}/book` : "/");
+                } else {
+                  navigate("/progress?tab=payments");
+                }
+              }}
             >
-              Schedule your first session
+              {isParentSession() || !result?.purchaseId ? "See payments" : "Schedule your first session"}
             </button>
           </div>
         ) : null}
