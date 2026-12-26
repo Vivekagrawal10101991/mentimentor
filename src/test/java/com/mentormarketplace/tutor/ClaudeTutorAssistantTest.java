@@ -61,8 +61,8 @@ class ClaudeTutorAssistantTest {
 
         assertEquals("Try x = 2 first.", answer);
         assertEquals("test-model", sent.path("model").asText());
-        assertEquals("low", sent.path("output_config").path("effort").asText());
-        assertEquals("default", sent.path("fallbacks").asText());
+        assertEquals("medium", sent.path("output_config").path("effort").asText());
+        assertFalse(sent.has("fallbacks"), "the low-cost model does not support fallbacks");
         assertFalse(sent.path("system").asText().contains("\\"));
         assertEquals(3, sent.path("messages").size());
         assertEquals("assistant", sent.path("messages").get(1).path("role").asText());
