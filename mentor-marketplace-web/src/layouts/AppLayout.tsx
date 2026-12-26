@@ -6,16 +6,14 @@ import { SessionExpiryWatcher } from "@/components/SessionExpiryWatcher";
 import { clearFindMentorPrefs } from "@/lib/findMentorPrefs";
 import {
   clearStoredSession,
-  getStoredAccessToken,
   getStoredRoles,
 } from "@/lib/sessionUser";
-import { hasPortalAdminRole, isAccessTokenExpired } from "@/lib/sessionExpiry";
+import { hasLiveSession, hasPortalAdminRole } from "@/lib/sessionExpiry";
 
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const token = getStoredAccessToken();
-  const signedIn = !!token && !isAccessTokenExpired(token);
+  const signedIn = hasLiveSession();
   const portalAdmin = signedIn && hasPortalAdminRole(getStoredRoles());
   const isSimpleLayoutRoute =
     location.pathname === "/" ||

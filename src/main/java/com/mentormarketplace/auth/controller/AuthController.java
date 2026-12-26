@@ -3,6 +3,7 @@ package com.mentormarketplace.auth.controller;
 import com.mentormarketplace.admin.service.PortalAdminService;
 import com.mentormarketplace.auth.dto.AdminPasswordLoginRequest;
 import com.mentormarketplace.auth.dto.GoogleAuthRequest;
+import com.mentormarketplace.auth.dto.RefreshSessionRequest;
 import com.mentormarketplace.auth.dto.SendOtpRequest;
 import com.mentormarketplace.auth.dto.SendOtpResponse;
 import com.mentormarketplace.auth.dto.UserSummary;
@@ -11,6 +12,7 @@ import com.mentormarketplace.auth.dto.VerifyOtpRequest;
 import com.mentormarketplace.auth.dto.VerifyOtpResponse;
 import com.mentormarketplace.auth.service.GoogleAuthService;
 import com.mentormarketplace.auth.service.OtpAuthService;
+import com.mentormarketplace.auth.service.SessionRefreshService;
 import com.mentormarketplace.user.dto.UserProfileDto;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -30,15 +32,18 @@ public class AuthController {
     private final OtpAuthService otpAuthService;
     private final GoogleAuthService googleAuthService;
     private final PortalAdminService portalAdminService;
+    private final SessionRefreshService sessionRefreshService;
 
     public AuthController(
             OtpAuthService otpAuthService,
             GoogleAuthService googleAuthService,
-            PortalAdminService portalAdminService
+            PortalAdminService portalAdminService,
+            SessionRefreshService sessionRefreshService
     ) {
         this.otpAuthService = otpAuthService;
         this.googleAuthService = googleAuthService;
         this.portalAdminService = portalAdminService;
+        this.sessionRefreshService = sessionRefreshService;
     }
 
     @PostMapping("/admin/login")
@@ -47,6 +52,13 @@ public class AuthController {
     ) {
         log.info("Admin portal password login for username={}", request.username());
         return ResponseEntity.ok(portalAdminService.login(request.username(), request.password()));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<VerifyOtpContractResponse> refreshSession(
+            @Valid @RequestBody RefreshSessionRequest request
+    ) {
+        return ResponseEntity.ok(sessionRefreshService.refresh(request.refreshToken()));
     }
 
     @PostMapping("/google")

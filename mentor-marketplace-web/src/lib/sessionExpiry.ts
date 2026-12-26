@@ -1,8 +1,10 @@
 import {
   clearStoredSession,
   getStoredAccessToken,
+  getStoredRefreshToken,
   getStoredRoles,
 } from "@/lib/sessionUser";
+import { refreshSession } from "@/lib/sessionRefresh";
 import { setPostAuthReturn } from "@/lib/postAuthRedirect";
 
 /**
@@ -33,6 +35,11 @@ export function isAccessTokenExpired(token?: string | null): boolean {
   if (exp == null) return false; // can't parse — let the API decide
   // 15s clock skew buffer
   return Date.now() >= (exp - 15) * 1000;
+}
+
+/** Signed in, or able to become so again without asking the person. */
+export function hasLiveSession(): boolean {
+  return !!getStoredAccessToken() && (!isAccessTokenExpired() || !!getStoredRefreshToken());
 }
 
 export function hasPortalAdminRole(roles?: string[]): boolean {
@@ -93,11 +100,11 @@ export function redirectToSignInForExpiredSession(options?: {
   window.location.assign(`/login?next=${encodeURIComponent(returnTo)}`);
 }
 
-/** If the stored token is already expired, redirect to sign-in. */
-export function redirectIfSessionExpired(): boolean {
+/** Renews an expired session, or sends the person to sign-in when that is no longer possible. */
+export async function renewOrRedirectIfExpired(): Promise<void> {
   const token = getStoredAccessToken();
-  if (!token) return false;
-  if (!isAccessTokenExpired(token)) return false;
-  redirectToSignInForExpiredSession();
-  return true;
+  if (!token || !isAccessTokenExpired(token)) return;
+  if ((await refreshSession()) === "rejected") {
+    redirectToSignInForExpiredSession();
+  }
 }

@@ -94,6 +94,13 @@ class SecurityConfigAccessTest {
     }
 
     @Test
+    void refreshTokenIsNotALogin() throws Exception {
+        String bearer = "Bearer " + jwtTokenService.createRefreshToken(UUID.randomUUID());
+        mvc.perform(request(HttpMethod.GET, "/tutor/access").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void signedInUserPassesButCannotReachAdmin() throws Exception {
         String bearer = "Bearer " + jwtTokenService.createAccessToken(UUID.randomUUID(), List.of("mentee"));
         mvc.perform(request(HttpMethod.POST, "/booking/create").header(HttpHeaders.AUTHORIZATION, bearer))

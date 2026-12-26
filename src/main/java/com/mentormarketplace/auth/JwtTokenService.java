@@ -17,6 +17,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtTokenService {
 
+    private static final String TYPE_CLAIM = "typ";
+    private static final String REFRESH_TYPE = "refresh";
+
     private final JwtProperties jwtProperties;
     private final SecretKey secretKey;
 
@@ -54,7 +57,7 @@ public class JwtTokenService {
         return Jwts.builder()
                 .issuer(jwtProperties.issuer())
                 .subject(userId.toString())
-                .claim("typ", "refresh")
+                .claim(TYPE_CLAIM, REFRESH_TYPE)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .signWith(secretKey)
@@ -67,6 +70,11 @@ public class JwtTokenService {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    /** Refresh tokens live for days and may only be exchanged for an access token, never used as one. */
+    public static boolean isRefreshToken(Claims claims) {
+        return REFRESH_TYPE.equals(claims.get(TYPE_CLAIM));
     }
 
     public UUID extractUserId(String token) {

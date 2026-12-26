@@ -4,11 +4,14 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { apiBaseUrl } from "@/config/env";
-import { getStoredAccessToken } from "@/lib/sessionUser";
+import { getStoredAccessToken, getStoredRefreshToken } from "@/lib/sessionUser";
+import { refreshSession } from "@/lib/sessionRefresh";
 import {
   isAccessTokenExpired,
   redirectToSignInForExpiredSession,
 } from "@/lib/sessionExpiry";
+
+type RetriableConfig = InternalAxiosRequestConfig & { retriedAfterRefresh?: boolean };
 
 function createHttpClient(): AxiosInstance {
   const client = axios.create({
@@ -16,18 +19,18 @@ function createHttpClient(): AxiosInstance {
     timeout: 30_000,
   });
 
-  client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-    const token = getStoredAccessToken();
+  client.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+    let token = getStoredAccessToken();
     if (token) {
       if (isAccessTokenExpired(token)) {
-        redirectToSignInForExpiredSession();
-        return Promise.reject(
-          new AxiosError(
-            "Session expired",
-            "ERR_SESSION_EXPIRED",
-            config
-          )
-        );
+        const outcome = await refreshSession();
+        token = getStoredAccessToken();
+        if (outcome !== "refreshed" || !token) {
+          if (outcome === "rejected") {
+            redirectToSignInForExpiredSession();
+          }
+          throw new AxiosError("Session expired", "ERR_SESSION_EXPIRED", config);
+        }
       }
       config.headers.set("Authorization", `Bearer ${token}`);
     }
@@ -55,10 +58,27 @@ function createHttpClient(): AxiosInstance {
 
   client.interceptors.response.use(
     (response) => response,
-    (error: AxiosError) => {
+    async (error: AxiosError) => {
       const status = error.response?.status;
       // Only treat 401 as session expiry when we actually sent a token.
       if (status === 401 && getStoredAccessToken()) {
+        const config = error.config as RetriableConfig | undefined;
+        // The device clock can be wrong, so the server may see the expiry before we do.
+        if (
+          config &&
+          !config.retriedAfterRefresh &&
+          !config.url?.startsWith("/auth/") &&
+          getStoredRefreshToken()
+        ) {
+          const outcome = await refreshSession();
+          if (outcome === "refreshed") {
+            config.retriedAfterRefresh = true;
+            return client.request(config);
+          }
+          if (outcome === "unavailable") {
+            return Promise.reject(error);
+          }
+        }
         redirectToSignInForExpiredSession();
       }
       return Promise.reject(error);

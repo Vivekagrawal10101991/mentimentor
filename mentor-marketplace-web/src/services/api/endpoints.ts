@@ -4,6 +4,7 @@ export const endpoints = {
   verifyOtp: "/auth/otp/verify",
   adminPortalLogin: "/auth/admin/login",
   googleAuth: "/auth/google",
+  refreshSession: "/auth/refresh",
   usersMe: "/users/me",
   usersMeInterests: "/users/me/interests",
   userDashboard: "/user/dashboard",

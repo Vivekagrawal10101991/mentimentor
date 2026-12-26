@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -38,6 +39,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (!token.isEmpty()) {
                 try {
                     Claims claims = jwtTokenService.parseAndValidate(token);
+                    if (JwtTokenService.isRefreshToken(claims)) {
+                        throw new BadCredentialsException("Refresh token used as access token");
+                    }
                     UUID userId = UUID.fromString(claims.getSubject());
                     @SuppressWarnings("unchecked")
                     List<?> roles = claims.get("roles", List.class);

@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { redirectIfSessionExpired } from "@/lib/sessionExpiry";
+import { renewOrRedirectIfExpired } from "@/lib/sessionExpiry";
 
 /**
  * Watches for an expired access token while the user stays on a page
- * (tab focus / interval), and sends them to sign-in when it expires.
+ * (tab focus / interval) and renews it, or sends them to sign-in if it can't be renewed.
  */
 export function SessionExpiryWatcher() {
   const location = useLocation();
@@ -18,14 +18,14 @@ export function SessionExpiryWatcher() {
       return;
     }
 
-    redirectIfSessionExpired();
+    void renewOrRedirectIfExpired();
 
     const onFocus = () => {
-      redirectIfSessionExpired();
+      void renewOrRedirectIfExpired();
     };
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        redirectIfSessionExpired();
+        void renewOrRedirectIfExpired();
       }
     };
 
@@ -33,7 +33,7 @@ export function SessionExpiryWatcher() {
     document.addEventListener("visibilitychange", onVisibility);
     // Access token TTL is 15m — poll often enough to catch expiry without spam
     const timer = window.setInterval(() => {
-      redirectIfSessionExpired();
+      void renewOrRedirectIfExpired();
     }, 30_000);
 
     return () => {

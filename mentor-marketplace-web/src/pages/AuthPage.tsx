@@ -20,9 +20,7 @@ import { consumePostAuthReturn, setPostAuthReturn } from "@/lib/postAuthRedirect
 import { safeInternalPath } from "@/lib/safeInternalPath";
 import {
   clearStoredSession,
-  setStoredAccessToken,
-  setStoredRoles,
-  setStoredUserId,
+  storeSignIn,
 } from "@/lib/sessionUser";
 import { endpoints, httpClient } from "@/services/api";
 import type {
@@ -277,9 +275,7 @@ export function AuthPage({
         endpoints.verifyOtp,
         payload
       );
-      setStoredAccessToken(data.accessToken);
-      setStoredUserId(data.user.id);
-      setStoredRoles(data.user.roles);
+      storeSignIn(data);
       setSuccessMessage("Verified. You are signed in.");
       if (roleGate) {
         const ok = data.user.roles.some((r) =>
@@ -316,9 +312,7 @@ export function AuthPage({
         endpoints.googleAuth,
         { credential }
       );
-      setStoredAccessToken(data.accessToken);
-      setStoredUserId(data.user.id);
-      setStoredRoles(data.user.roles);
+      storeSignIn(data);
       setSuccessMessage("Signed in with Google.");
       if (roleGate) {
         const ok = data.user.roles.some((r) =>
@@ -357,9 +351,7 @@ export function AuthPage({
           password: adminPassword,
         }
       );
-      setStoredAccessToken(data.accessToken);
-      setStoredUserId(data.user.id);
-      setStoredRoles(data.user.roles);
+      storeSignIn(data);
       setSuccessMessage("Signed in.");
       if (roleGate) {
         const ok = data.user.roles.some((r) =>

@@ -1,10 +1,14 @@
+import type { VerifyOtpResponse } from "@/types";
+
 const USER_ID_KEY = "mm_user_id";
 const ACCESS_TOKEN_KEY = "mm_access_token";
+const REFRESH_TOKEN_KEY = "mm_refresh_token";
 const ROLES_KEY = "mm_roles";
 
 /** All client session keys (auth + flow prefs). Cleared on logout. */
 const SESSION_KEYS = [
   ACCESS_TOKEN_KEY,
+  REFRESH_TOKEN_KEY,
   USER_ID_KEY,
   ROLES_KEY,
   "mm_post_auth_return",
@@ -39,6 +43,33 @@ export function getStoredAccessToken(): string | null {
 export function setStoredAccessToken(token: string): void {
   try {
     sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getStoredRefreshToken(): string | null {
+  try {
+    return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Saves a sign-in. Admins get no refresh token, so their sessions stay short. */
+export function storeSignIn(signIn: VerifyOtpResponse): void {
+  setStoredAccessToken(signIn.accessToken);
+  setStoredUserId(signIn.user.id);
+  setStoredRoles(signIn.user.roles);
+  const isAdmin = signIn.user.roles.some((r) =>
+    ["admin", "super_admin"].includes(r.toLowerCase())
+  );
+  try {
+    if (signIn.refreshToken && !isAdmin) {
+      sessionStorage.setItem(REFRESH_TOKEN_KEY, signIn.refreshToken);
+    } else {
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    }
   } catch {
     /* ignore */
   }
