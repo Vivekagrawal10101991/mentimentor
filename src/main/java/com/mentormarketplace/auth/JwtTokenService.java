@@ -7,6 +7,7 @@ import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -39,8 +40,12 @@ public class JwtTokenService {
     }
 
     public String createAccessToken(UUID userId, List<String> roles) {
+        return createAccessToken(userId, roles, jwtProperties.accessTokenTtl());
+    }
+
+    public String createAccessToken(UUID userId, List<String> roles, Duration ttl) {
         Instant now = Instant.now();
-        Instant exp = now.plus(jwtProperties.accessTokenTtl());
+        Instant exp = now.plus(ttl);
         return Jwts.builder()
                 .issuer(jwtProperties.issuer())
                 .subject(userId.toString())

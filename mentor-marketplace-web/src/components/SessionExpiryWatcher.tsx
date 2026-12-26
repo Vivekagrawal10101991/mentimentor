@@ -31,7 +31,7 @@ export function SessionExpiryWatcher() {
 
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
-    // Access token TTL is 15m — poll often enough to catch expiry without spam
+    // Access tokens are short-lived — poll often enough to catch expiry without spam
     const timer = window.setInterval(() => {
       void renewOrRedirectIfExpired();
     }, 30_000);

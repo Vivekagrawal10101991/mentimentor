@@ -55,9 +55,10 @@ public class PortalAdminServiceImpl implements PortalAdminService {
             throw new UnauthorizedCredentialsException("Invalid username or password");
         }
         List<String> roles = jwtRolesFor(admin);
-        String accessToken = jwtTokenService.createAccessToken(admin.getId(), roles);
+        String accessToken = jwtTokenService.createAccessToken(
+                admin.getId(), roles, jwtProperties.adminAccessTokenTtl());
         String refreshToken = jwtTokenService.createRefreshToken(admin.getId());
-        long expiresIn = Math.max(60, jwtProperties.accessTokenTtl().toSeconds());
+        long expiresIn = Math.max(60, jwtProperties.adminAccessTokenTtl().toSeconds());
         return new VerifyOtpContractResponse(
                 accessToken,
                 refreshToken,

@@ -8,6 +8,8 @@ public record JwtProperties(
         String secret,
         String issuer,
         Duration accessTokenTtl,
+        /** Admins cannot renew a session, so this is how long they stay signed in. */
+        Duration adminAccessTokenTtl,
         Duration refreshTokenTtl
 ) {
 }

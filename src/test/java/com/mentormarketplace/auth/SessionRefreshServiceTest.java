@@ -76,6 +76,6 @@ class SessionRefreshServiceTest {
     }
 
     private static JwtProperties properties(String secret, Duration refreshTtl) {
-        return new JwtProperties(secret, "test", Duration.ofMinutes(15), refreshTtl);
+        return new JwtProperties(secret, "test", Duration.ofMinutes(15), Duration.ofHours(2), refreshTtl);
     }
 }

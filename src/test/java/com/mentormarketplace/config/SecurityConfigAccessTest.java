@@ -38,7 +38,8 @@ class SecurityConfigAccessTest {
         @Bean
         JwtTokenService jwtTokenService() {
             return new JwtTokenService(
-                    new JwtProperties("test-secret", "test", Duration.ofMinutes(5), Duration.ofMinutes(5)));
+                    new JwtProperties("test-secret", "test", Duration.ofMinutes(5), Duration.ofMinutes(5),
+                            Duration.ofMinutes(5)));
         }
     }
 

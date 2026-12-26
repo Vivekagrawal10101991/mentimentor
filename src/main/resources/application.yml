@@ -160,6 +160,8 @@ app:
     secret: ${JWT_SECRET:replace-with-strong-secret}
     issuer: ${JWT_ISSUER:mentor-marketplace}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:15m}
+    # Admins sign in again after this long. Everyone else is renewed until the refresh token ends.
+    admin-access-token-ttl: ${JWT_ADMIN_ACCESS_TOKEN_TTL:2h}
     refresh-token-ttl: ${JWT_REFRESH_TOKEN_TTL:7d}
 
 management:
