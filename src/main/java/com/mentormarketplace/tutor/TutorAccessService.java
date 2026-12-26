@@ -14,7 +14,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 
-/** Decides who may use the tutor: students with classes paid for through the platform. */
+/** Decides who may use the tutor and quizzes: students with classes paid for through the platform. */
 @Service
 public class TutorAccessService {
 

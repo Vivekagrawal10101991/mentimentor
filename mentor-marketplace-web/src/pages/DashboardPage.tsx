@@ -17,6 +17,7 @@ import { AiTutorCard } from "@/components/AiTutorCard";
 import { AppBottomNav, type AppBottomTab } from "@/components/AppBottomNav";
 import { MentorGoogleCalendarPanel } from "@/components/MentorGoogleCalendarPanel";
 import { NotificationBell } from "@/components/NotificationBell";
+import { QuizCard } from "@/components/QuizCard";
 import { normalizeApiError } from "@/lib/apiError";
 import { clearFindMentorPrefs, saveFindMentorPrefs, setRematchRequestId } from "@/lib/findMentorPrefs";
 import { prefsFromExistingRequest } from "@/lib/prefsFromExistingRequest";
@@ -523,6 +524,8 @@ export function DashboardPage() {
               </div>
 
               <AiTutorCard />
+
+              <QuizCard />
 
               <div>
                 <div className="mb-3 flex items-center justify-between">

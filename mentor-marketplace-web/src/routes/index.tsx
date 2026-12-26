@@ -26,6 +26,8 @@ import { FindMentorFlowPage } from "@/pages/FindMentorFlowPage";
 import { SessionConfirmationPage } from "@/pages/SessionConfirmationPage";
 import { SessionRequestPage } from "@/pages/SessionRequestPage";
 import { AiTutorPage } from "@/pages/AiTutorPage";
+import { QuizPage } from "@/pages/QuizPage";
+import { QuizzesPage } from "@/pages/QuizzesPage";
 import { StudyPartnerPage } from "@/pages/StudyPartnerPage";
 import { OnlineClassSessionPage } from "@/pages/OnlineClassSessionPage";
 import { VideoSessionPage } from "@/pages/VideoSessionPage";
@@ -120,6 +122,8 @@ export const router = createBrowserRouter([
       { path: "mentor-onboarding", element: <MentorOnboardingPage /> },
       { path: "dashboard", element: <DashboardPage /> },
       { path: "ai-tutor", element: <AiTutorPage /> },
+      { path: "quizzes", element: <QuizzesPage /> },
+      { path: "quizzes/:quizId", element: <QuizPage /> },
       { path: "study-partner", element: <StudyPartnerPage /> },
       { path: "video-session", element: <VideoSessionPage /> },
       { path: "requests/create", element: <Navigate to="/find-mentor" replace /> },

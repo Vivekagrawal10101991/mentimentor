@@ -35,6 +35,20 @@ public interface BankQuestionRepository
         long getTotal();
     }
 
+    interface QuizPlace {
+        String getSubject();
+
+        String getGrade();
+
+        String getChapter();
+
+        String getTopic();
+
+        Difficulty getDifficulty();
+
+        long getTotal();
+    }
+
     interface MaterialCount {
         Long getMaterialId();
 
@@ -69,6 +83,37 @@ public interface BankQuestionRepository
             group by q.subject, q.grade, q.chapter, q.topic, q.subtopic, q.difficulty, q.status
             """)
     List<PlaceCount> countByPlace();
+
+    /** Quizzes use approved multiple-choice questions only, because the site can mark those itself. */
+    @Query("""
+            select count(q) > 0 from BankQuestion q
+            where q.status = com.mentormarketplace.questionbank.ReviewStatus.APPROVED
+              and q.type = com.mentormarketplace.questionbank.QuestionType.MULTIPLE_CHOICE
+            """)
+    boolean hasQuizQuestions();
+
+    @Query("""
+            select q.subject as subject, q.grade as grade, q.chapter as chapter, q.topic as topic,
+                   q.difficulty as difficulty, count(q) as total
+            from BankQuestion q
+            where q.status = com.mentormarketplace.questionbank.ReviewStatus.APPROVED
+              and q.type = com.mentormarketplace.questionbank.QuestionType.MULTIPLE_CHOICE
+            group by q.subject, q.grade, q.chapter, q.topic, q.difficulty
+            """)
+    List<QuizPlace> countQuizQuestions();
+
+    /** A null chapter, topic or difficulty means any. */
+    @Query("""
+            select q.id from BankQuestion q
+            where q.status = com.mentormarketplace.questionbank.ReviewStatus.APPROVED
+              and q.type = com.mentormarketplace.questionbank.QuestionType.MULTIPLE_CHOICE
+              and q.subject = :subject and q.grade = :grade
+              and (cast(:chapter as string) is null or q.chapter = :chapter)
+              and (cast(:topic as string) is null or q.topic = :topic)
+              and (cast(:difficulty as string) is null or q.difficulty = :difficulty)
+            """)
+    List<Long> findQuizQuestionIds(
+            String subject, String grade, String chapter, String topic, Difficulty difficulty);
 
     @Query("select q.material.id as materialId, count(q) as total from BankQuestion q "
             + "where q.material.id in :materialIds group by q.material.id")

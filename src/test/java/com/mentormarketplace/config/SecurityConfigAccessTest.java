@@ -70,6 +70,8 @@ class SecurityConfigAccessTest {
             "GET,/mentors/me/profile",
             "POST,/parent/send-otp",
             "GET,/tutor/access",
+            "GET,/quizzes",
+            "POST,/quizzes/1/finish",
             "POST,/tutor/messages",
             "GET,/admin/mentors",
             "GET,/admin/question-bank/questions",
