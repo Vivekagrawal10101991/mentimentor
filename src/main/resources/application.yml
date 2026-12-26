@@ -64,6 +64,12 @@ app:
     # How long a single paid class keeps the tutor open. Packages use their own expiry date.
     single-class-access-days: ${AI_TUTOR_SINGLE_CLASS_DAYS:30}
 
+  # Sorts questions out of PDFs uploaded by admins. Uses the same key as the tutor, and only when an
+  # admin presses "Sort questions".
+  question-bank:
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${AI_QUESTION_BANK_MODEL:claude-haiku-5-5}
+
   availability:
     sync-interval-ms: ${AVAILABILITY_SYNC_INTERVAL_MS:60000}
 

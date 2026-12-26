@@ -82,6 +82,16 @@ export const endpoints = {
   requestMentorConfirm: (requestId: string) =>
     `/requests/${requestId}/mentor/confirm`,
   adminPortalAdmins: "/admin/admins",
+  adminQuestionBankStatus: "/admin/question-bank/status",
+  adminQuestionBankPlaces: "/admin/question-bank/places",
+  adminQuestionBankMaterials: "/admin/question-bank/materials",
+  adminQuestionBankStartAll: "/admin/question-bank/materials/start-all",
+  adminQuestionBankMaterial: (id: number) => `/admin/question-bank/materials/${id}`,
+  adminQuestionBankMaterialAction: (id: number, action: "start" | "stop" | "file") =>
+    `/admin/question-bank/materials/${id}/${action}`,
+  adminQuestionBankQuestions: "/admin/question-bank/questions",
+  adminQuestionBankQuestion: (id: number) => `/admin/question-bank/questions/${id}`,
+  adminQuestionBankReview: "/admin/question-bank/questions/review",
   adminOverview: "/admin/overview",
   adminSearch: "/admin/search",
   adminMentors: "/admin/mentors",

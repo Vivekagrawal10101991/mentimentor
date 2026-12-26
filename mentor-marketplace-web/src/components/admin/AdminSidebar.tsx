@@ -7,6 +7,7 @@ import {
   CreditCard,
   FileWarning,
   LayoutDashboard,
+  Library,
   Package,
   Settings,
   ShieldCheck,
@@ -37,6 +38,10 @@ const GROUPS: NavGroup[] = [
       { to: "/admin/mentees", label: "Mentees", icon: UserRound },
       { to: "/admin/bookings", label: "Bookings & Sessions", icon: BookOpen },
     ],
+  },
+  {
+    title: "Learning",
+    items: [{ to: "/admin/question-bank", label: "Question Bank", icon: Library }],
   },
   {
     title: "Finance",

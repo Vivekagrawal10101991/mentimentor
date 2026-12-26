@@ -5,7 +5,8 @@
 # For testing only. It is not public, keeps its own database, and
 # ignores .env: no real payments, emails or SMS. Login codes appear in the backend log.
 # Only exception: if ANTHROPIC_API_KEY is set (in .env, or as a Codespaces secret), the AI tutor
-# gives real answers, which cost money. Without it the tutor shows as not switched on.
+# gives real answers and admins can sort questions out of PDFs, which cost money. Without it both show
+# as not switched on.
 name: mentimentor-local
 
 services:

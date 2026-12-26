@@ -72,6 +72,8 @@ class SecurityConfigAccessTest {
             "GET,/tutor/access",
             "POST,/tutor/messages",
             "GET,/admin/mentors",
+            "GET,/admin/question-bank/questions",
+            "POST,/admin/question-bank/materials/start-all",
             "GET,/some-future-endpoint"
     })
     void anonymousCallersAreRejected(String method, String path) throws Exception {

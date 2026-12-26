@@ -38,6 +38,7 @@ import { AdminBookingsPage } from "@/pages/admin/AdminBookingsPage";
 import { AdminBookingDetailPage } from "@/pages/admin/AdminBookingDetailPage";
 import { AdminFinancePage } from "@/pages/admin/AdminFinancePage";
 import { AdminPackagesPage } from "@/pages/admin/AdminPackagesPage";
+import { AdminQuestionBankPage } from "@/pages/admin/AdminQuestionBankPage";
 import { AdminPricingPage } from "@/pages/admin/AdminPricingPage";
 import { AdminVerificationPage } from "@/pages/admin/AdminVerificationPage";
 import { AdminAssessmentsPage } from "@/pages/admin/AdminAssessmentsPage";
@@ -98,6 +99,7 @@ export const router = createBrowserRouter([
           { path: "bookings/:id", element: <AdminBookingDetailPage /> },
           { path: "finance", element: <AdminFinancePage /> },
           { path: "packages", element: <AdminPackagesPage /> },
+          { path: "question-bank", element: <AdminQuestionBankPage /> },
           { path: "pricing", element: <AdminPricingPage /> },
           { path: "verification", element: <AdminVerificationPage /> },
           { path: "assessments", element: <AdminAssessmentsPage /> },
